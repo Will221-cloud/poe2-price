@@ -187,13 +187,9 @@ td:first-child,th:first-child{width:28px;text-align:center}
 const $=s=>document.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 // 更新公告：改版時只改這裡（version 改新值，公告就會再跳出來給所有人看一次）
-const CHANGELOG={version:'2026-12-25b',title:'✨ 12/25 更新（第二彈）',items:[
-  '流動性指標：每件顯示上架數／成交量，低流動性標「價格僅供參考」，可依流動性排序',
-  '7 日走勢小圖＋詳情彈窗：點物品看走勢、詞綴、需求等級，可跳官方交易站搜尋',
-  '批量估價購物車：點 🛒 加入多件自動加總 D/C/E，清單可分享連結（工具分頁）',
-  '到價提醒（本機版）：詳情設定目標價，開站達標會提示',
-  '可加入手機主畫面（PWA），離線也能看上次資料',
-  '倉庫搜尋 Regex 產生器：勾詞綴產生換界石／碑牌搜尋字串（工具分頁）',
+const CHANGELOG={version:'2026-12-25c',title:'✨ 12/25 更新（第三彈）',items:[
+  '裝備詞綴中文化：詳情彈窗的隱性／顯性詞綴改顯示國際服繁體中文（來源 poe2db.tw），少數變體詞綴保留英文',
+  '自動檢查更新：每 15 分鐘檢查新版本／新價格，有新版會在你閒置時自動重新整理，不會在搜尋或看詳情時突然跳掉',
 ]};
 function renderChangelog(){
   const box=$('#changelog');
@@ -255,7 +251,8 @@ function openModal(it){const key=itemKey(it),liq=liquidity(it);
   流動性：<span class="${liq.warn?'warn':''}">${liq.t}${liq.warn?' <span class="liqtag">價格僅供參考</span>':''}</span>
   ${it.levelRequired?`<br>需求等級：${it.levelRequired}`:''}${it.variant?`<br>版本：${esc(VARIANT_ZH[it.variant]||it.variant)}`:''}${it.corrupted?'<br>已汙染':''}
   ${it.unique?'<br><span class="warn">傳奇為全 roll 中位參考價，特定 roll／洞數／汙染請看市集篩選。</span>':''}</div>
-  ${(it.implicit?.length||it.explicit?.length)?`<div class="mods">${(it.implicit||[]).map(m=>`<div class="imp">${esc(m)}</div>`).join('')}${(it.explicit||[]).map(m=>`<div>${esc(m)}</div>`).join('')}</div>`:''}
+  ${(()=>{const imp=it.implicitZh?.length?it.implicitZh:(it.implicit||[]),exp=it.explicitZh?.length?it.explicitZh:(it.explicit||[]);
+    return (imp.length||exp.length)?`<div class="mods">${imp.map(m=>`<div class="imp">${esc(m)}</div>`).join('')}${exp.map(m=>`<div>${esc(m)}</div>`).join('')}</div>`:'';})()}
   <div class="detail" style="border:none;padding:0;margin-top:12px"><div class="acts">
   <button type="button" class="copy" id="mcopyprice">複製價格文字</button>
   <button type="button" class="copy" id="mcopylink">複製分享連結</button>
@@ -438,7 +435,13 @@ renderChangelog();
 document.querySelectorAll('#unit button').forEach(b=>b.onclick=()=>{unit=b.dataset.u;store.set('unit',unit);render();});
 $('#sort').onchange=e=>{sort=e.target.value;store.set('sort',sort);openKey=null;limit=100;render();};
 fetch('data/prices.json?v='+Math.floor(Date.now()/600000)).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();})
-  .then(d=>{DATA=d;liqMax={list:Math.max(1,...d.items.map(i=>i.listingCount||0)),vol:Math.max(1,...d.items.map(i=>i.volumeDivine||0))};labelCounts={};d.items.forEach(it=>{const l=baseLabel(it);labelCounts[l]=(labelCounts[l]||0)+1;});renderMovers();render();
+  .then(d=>{DATA=d;liqMax={list:Math.max(1,...d.items.map(i=>i.listingCount||0)),vol:Math.max(1,...d.items.map(i=>i.volumeDivine||0))};labelCounts={};d.items.forEach(it=>{const l=baseLabel(it);labelCounts[l]=(labelCounts[l]||0)+1;});
+  // 自動更新重刷後還原狀態（搜尋詞/分類/排序/單位/分頁/捲動位置）
+  let restore=null;try{restore=JSON.parse(sessionStorage.getItem('restoreState')||'null');sessionStorage.removeItem('restoreState');}catch{}
+  if(restore){if(restore.q)$('#q').value=restore.q;if(restore.cat)cat=restore.cat;if(restore.sort)sort=restore.sort;if(restore.unit)unit=restore.unit;}
+  renderMovers();render();
+  if(restore){if(restore.tab&&restore.tab!=='price')tab(restore.tab);
+    if(restore.scrollY)setTimeout(()=>window.scrollTo(0,restore.scrollY),50);}
   const cartParam=new URLSearchParams(location.search).get('cart');
   if(cartParam){cart={};cartParam.split(',').forEach(p=>{const i=p.lastIndexOf(':');if(i>0)cart[decodeURIComponent(p.slice(0,i))]=Math.max(1,parseInt(p.slice(i+1))||1);});
     store.set('cart',JSON.stringify(cart));}
@@ -450,7 +453,8 @@ fetch('data/prices.json?v='+Math.floor(Date.now()/600000)).then(r=>{if(!r.ok)thr
     if(it){goItem(it);openModal(it);}}}).catch(()=>{$('#meta').textContent='價格資料載入失敗，請稍後重新整理。';});
 
 // 分頁切換
-function tab(which){
+let currentTab='price';
+function tab(which){currentTab=which;
   $('#page-price').hidden=which!=='price'; $('#page-rumour').hidden=which!=='rumour'; $('#page-tools').hidden=which!=='tools';
   $('#tab-price').classList.toggle('on',which==='price'); $('#tab-rumour').classList.toggle('on',which==='rumour'); $('#tab-tools').classList.toggle('on',which==='tools');
   if(which==='tools'){renderCart();renderAlerts();}
@@ -471,6 +475,53 @@ function renderRx(){const parts=[...document.querySelectorAll('[data-rx]:checked
 document.querySelectorAll('[data-rx]').forEach(x=>x.onchange=renderRx);
 ['#rxrar','#rxeff','#rxdrop','#rxtier'].forEach(id=>$(id).onchange=renderRx);
 $('#rxcopy').onclick=e=>{if($('#rxout').value)copyText($('#rxout').value,e.target);};
+// 自動檢查更新：每 15 分鐘檢查新版本（index.html 的 CHANGELOG 版本號）與新價格（prices.json fetchedAt）
+// 有新版才整頁重刷，且等使用者閒置（不在搜尋/彈窗開啟/背景分頁）才刷，重刷前保存狀態；只有新價格就原地更新資料不重刷
+const AUTO_CHECK_MS=15*60*1000;
+let pendingReload=false,pendingData=null,lastInteract=Date.now();
+['pointerdown','keydown','input','touchstart'].forEach(ev=>addEventListener(ev,()=>{lastInteract=Date.now();},{passive:true}));
+function userBusy(){
+  if(document.hidden)return true;
+  if(!$('#modal').hidden)return true;
+  const ae=document.activeElement;
+  if(ae&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName))return true;
+  if($('#q').value.trim())return true;
+  return Date.now()-lastInteract<20000;
+}
+function applyPending(){
+  if(pendingData&&!userBusy()){
+    DATA=pendingData;pendingData=null;
+    liqMax={list:Math.max(1,...DATA.items.map(i=>i.listingCount||0)),vol:Math.max(1,...DATA.items.map(i=>i.volumeDivine||0))};
+    labelCounts={};DATA.items.forEach(it=>{const l=baseLabel(it);labelCounts[l]=(labelCounts[l]||0)+1;});
+    renderMovers();render();renderCart();renderAlerts();checkAlerts();
+  }
+  if(pendingReload&&!userBusy()){
+    try{sessionStorage.setItem('restoreState',JSON.stringify({q:$('#q').value,cat,sort,unit,tab:currentTab,scrollY:window.scrollY}));}catch{}
+    location.reload();
+  }
+}
+async function checkUpdate(){
+  try{
+    const bust='check='+Date.now();
+    const [htmlRes,dataRes]=await Promise.all([
+      fetch('index.html?'+bust,{cache:'no-store'}),
+      fetch('data/prices.json?'+bust,{cache:'no-store'}),
+    ]);
+    if(htmlRes.ok){
+      const m=(await htmlRes.text()).match(/CHANGELOG=\{version:'([^']+)'/);
+      if(m&&m[1]!==CHANGELOG.version)pendingReload=true;
+    }
+    if(dataRes.ok){
+      const d=await dataRes.json();
+      if(DATA&&d.fetchedAt&&d.fetchedAt!==DATA.fetchedAt)pendingData=d;
+    }
+  }catch{}
+  applyPending();
+}
+setInterval(checkUpdate,AUTO_CHECK_MS);
+setInterval(applyPending,30000); // 操作中延後的更新，等閒置後套用
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)applyPending();});
+window.__autoUpdate={checkUpdate,applyPending,userBusy,get pendingReload(){return pendingReload},get pendingData(){return pendingData}};
 // PWA
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 
