@@ -187,9 +187,8 @@ td:first-child,th:first-child{width:28px;text-align:center}
 const $=s=>document.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 // 更新公告：改版時只改這裡（version 改新值，公告就會再跳出來給所有人看一次）
-const CHANGELOG={version:'2026-12-25c',title:'✨ 12/25 更新（第三彈）',items:[
-  '裝備詞綴中文化：詳情彈窗的隱性／顯性詞綴改顯示國際服繁體中文（來源 poe2db.tw），少數變體詞綴保留英文',
-  '自動檢查更新：每 15 分鐘檢查新版本／新價格，有新版會在你閒置時自動重新整理，不會在搜尋或看詳情時突然跳掉',
+const CHANGELOG={version:'2026-12-25d',title:'✨ 12/25 更新（第四彈）',items:[
+  '詳情可跳 poe2db 裝備資訊：點開任一物品詳情，按「在 poe2db 查看」就能看該裝備／道具的效果說明，通貨、符文、精髓、碑牌等所有分類都支援',
 ]};
 function renderChangelog(){
   const box=$('#changelog');
@@ -214,6 +213,9 @@ function liqVal(it){ // 上架數與成交量單位不同，用各自最大值�
   return -1;}
 function tradeUrl(it){const q={query:{status:{option:'online'},name:it.name},sort:{price:'asc'}};
   return 'https://www.pathofexile.com/trade2/search/poe2/'+encodeURIComponent(DATA.league||'Standard')+'?q='+encodeURIComponent(JSON.stringify(q));}
+// poe2db.tw 國際服繁中頁：slug=英文名去撇號、空格換底線後 URL 編碼（括號也要編碼，否則等級後綴頁 404）。已逐分類實測 24 類皆可對應。
+function poe2dbUrl(it){const slug=encodeURIComponent(String(it.name).replace(/'/g,'').replace(/ /g,'_')).replace(/\(/g,'%28').replace(/\)/g,'%29');
+  return 'https://poe2db.tw/tw/'+slug;}
 function saveCart(){store.set('cart',JSON.stringify(cart));renderCart();}
 function addCart(key){cart[key]=(cart[key]||0)+1;saveCart();}
 function cartUrl(){const c=Object.entries(cart).map(([k,v])=>encodeURIComponent(k)+':'+v).join(',');
@@ -257,6 +259,7 @@ function openModal(it){const key=itemKey(it),liq=liquidity(it);
   <button type="button" class="copy" id="mcopyprice">複製價格文字</button>
   <button type="button" class="copy" id="mcopylink">複製分享連結</button>
   <button type="button" class="copy" id="mcart">🛒 加入購物車</button>
+  <a class="copy" style="text-decoration:none" href="${poe2dbUrl(it)}" target="_blank" rel="noopener">在 poe2db 查看 ↗</a>
   <a class="copy" style="text-decoration:none" href="${tradeUrl(it)}" target="_blank" rel="noopener">官方交易站搜尋 ↗</a></div>
   <div class="acts"><label>目標價 <input type="number" id="mtarget" min="0" step="any" placeholder="D" value="${alerts[key]??''}"> D</label>
   <button type="button" class="copy" id="malert">設定到價提醒</button></div></div>`;
