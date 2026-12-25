@@ -20,6 +20,7 @@ input[type=search]{width:100%;padding:12px;font-size:16px;border-radius:10px;bor
 .meta{color:var(--muted);font-size:13px;margin:6px 0 10px;line-height:1.6}
 .row{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 11px;margin-bottom:8px;cursor:pointer}
 .row img{width:40px;height:40px;object-fit:contain;flex:none}
+img.rf{filter:drop-shadow(0 0 5px rgba(90,170,255,.95)) saturate(1.15)}
 .ph{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--muted);border:1px dashed var(--line);border-radius:8px}
 .row .nm{flex:1;min-width:0}.row .zh{font-size:16px}.row .en{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .pr{text-align:right}.row .main{font-size:17px;font-weight:700;color:var(--accent)}.row .sub{color:var(--muted);font-size:12px}
@@ -41,6 +42,37 @@ code{background:#0a0f18;padding:2px 6px;border-radius:6px;font-size:13px;word-br
 .copy{padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--accent);font-size:14px}
 .note{font-size:13px;color:var(--muted);line-height:1.7}
 a{color:var(--accent)}
+button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,.row:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.toolbar{display:flex;gap:8px;align-items:center;margin:0 0 10px;flex-wrap:wrap}
+.toolbar label{color:var(--muted);font-size:14px}
+select{padding:9px 10px;font-size:15px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+.count{color:var(--muted);font-size:13px}
+.more{display:block;width:100%;padding:13px;margin:4px 0 8px;font-size:15px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--accent)}
+.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+td:first-child,th:first-child{width:28px;text-align:center}
+.row .zh{word-break:break-word}
+#fresh{color:var(--muted);font-size:13px;margin:-2px 0 8px}
+#fresh b{color:var(--accent)}
+.recent{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0}
+.recent span{color:var(--muted);font-size:13px;padding:6px 0}
+.recent button{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px}
+.starbtn{flex:none;background:none;border:none;font-size:22px;color:var(--muted);padding:4px 2px;line-height:1}
+.starbtn.on{color:var(--accent)}
+.copybtn{flex:none;background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:12px;padding:6px 8px}
+#favbox h3,#movers summary{font-size:15px;color:var(--accent)}
+#favbox h3{margin:6px 0 8px}
+#movers{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 10px}
+#movers summary{cursor:pointer;font-weight:700}
+.mv{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.mv h4{margin:4px 0 6px;font-size:14px}
+.mv button{display:flex;justify-content:space-between;gap:8px;width:100%;background:none;border:none;border-bottom:1px solid var(--line);color:var(--text);padding:7px 0;font-size:14px;text-align:left}
+.suggest button{margin:4px 6px 0 0;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--accent);font-size:14px}
+.detail .acts{display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+#changelog{background:linear-gradient(180deg,#1d2a3f,#16202f);border:1px solid var(--accent);border-radius:12px;padding:12px 14px;margin:0 0 12px}
+#changelog h2{font-size:16px;margin:0 0 6px;color:var(--accent)}
+#changelog ul{margin:0 0 10px;padding-left:20px;font-size:14px;line-height:1.7}
+#changelog .ok{display:block;width:100%;padding:12px;font-size:15px;font-weight:700;border:none;border-radius:10px;background:var(--accent);color:#111}
+@media(min-width:900px){#fresh{max-width:1180px;margin:-2px auto 8px}.mv{grid-template-columns:1fr 1fr}}
 
 @media(min-width:900px){
  header{padding:14px 24px 0}
@@ -63,6 +95,7 @@ a{color:var(--accent)}
 <body>
 <header>
 <h1>POE2 價格查詢＋炸墳流言表</h1>
+<div id="fresh">載入價格資料中…</div>
 <div class="tabs">
 <button id="tab-price" class="on">價格查詢</button>
 <button id="tab-rumour">炸墳流言表</button>
@@ -70,22 +103,30 @@ a{color:var(--accent)}
 </header>
 <main>
 <section id="page-price">
-<input type="search" id="q" placeholder="輸入中文或英文名稱，例：史瓦林 / Svalinn">
+<div id="changelog" hidden></div>
+<input type="search" id="q" placeholder="輸入中文或英文名稱，例：史瓦林 / Svalinn" aria-label="搜尋物品名稱">
+<div class="recent" id="recent"></div>
 <div class="unit" id="unit">
 <button data-u="D">D 神聖石</button><button data-u="C">C 混沌石</button><button data-u="E">E 崇高石</button>
 </div>
 <div class="cats" id="cats"></div>
+<div class="toolbar"><label for="sort">排序</label><select id="sort">
+<option value="price-desc">價格：高 → 低</option><option value="price-asc">價格：低 → 高</option>
+<option value="chg-desc">7 日漲幅</option><option value="chg-asc">7 日跌幅</option><option value="name">名稱</option>
+</select><span class="count" id="count"></span></div>
 <div class="meta" id="meta">載入價格資料中…</div>
+<details id="movers"><summary>📈 7 日漲跌榜（流動性足夠者）</summary><div class="mv" id="mvbody"></div></details>
+<div id="favbox"></div>
 <div id="list"></div>
 </section>
 
 <section id="page-rumour" hidden>
-<input type="search" id="rq" placeholder="搜尋傳言、島嶼或關鍵字，例：保險箱">
+<input type="search" id="rq" placeholder="搜尋傳言、島嶼或關鍵字，例：保險箱" aria-label="搜尋傳言">
 <div class="chips" id="rchips">
 <button data-c="all" class="on">全部 20</button><button data-c="dig">炸墳 11</button><button data-c="boss">王戰 4</button><button data-c="legend">傳奇島 5</button>
 </div>
 <div class="meta">⭐ 為 DevilCat 攻略特別推薦。1.0 版：共 20 條傳言、每條對應固定島嶼；阿德爾的傳奇在 1.0 不存在，舊版「等五條炸墳傳言再用阿德爾」打法不適用。</div>
-<table><thead><tr><th></th><th>傳言</th><th>島嶼</th><th>簡介</th></tr></thead><tbody id="rtbody"></tbody></table>
+<div class="tablewrap"><table><thead><tr><th></th><th>傳言</th><th>島嶼</th><th>簡介</th></tr></thead><tbody id="rtbody"></tbody></table></div>
 <h3>碑牌怎麼放</h3>
 <p class="note">炸墳島和王戰島只能放照耀碑牌。優先順序：額外變動詞綴（王戰不用）＞ 效用 ＞ 換界石數量 ＞ 其他。放越多某機制的碑牌，該機制越不會掉碑牌；放照耀碑牌必出其他隨機機制。注意「額外召喚法陣」會讓探險王無法開啟。</p>
 <p class="note">探險碑牌正則（1.0）：<br><code id="regex1">"效用|變動詞|奇額|外盜|個維|日誌|符文詞|符文怪物會"</code>
@@ -97,47 +138,189 @@ a{color:var(--accent)}
 </main>
 <script>
 const $=s=>document.querySelector(s);
-let DATA=null, cat='all', unit=localStorage.getItem('unit')||'D', openKey=null;
-const fmt=(v,d=3)=>v==null?'—':(v>=100?v.toFixed(0):v>=10?v.toFixed(1):v>=1?v.toFixed(2):v.toFixed(d));
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+// 更新公告：改版時只改這裡（version 改新值，公告就會再跳出來給所有人看一次）
+const CHANGELOG={version:'2026-12-25',title:'✨ 12/25 更新',items:[
+  '頁首新增新鮮度匯率條：一眼看到資料幾分鐘前更新、1D＝？C／？E',
+  '收藏＋最近搜尋：點星號收藏常查的物品，置頂顯示；搜尋框下方有最近搜尋',
+  '單品分享連結＋複製價格：點開物品可一鍵複製價格文字或分享連結，貼 LINE 討論',
+  '新增 7 日漲跌榜：漲幅、跌幅 Top 5（已濾掉低流動性）',
+  '搜尋升級：打錯一兩個字也找得到；打「鏡子」可找到卡蘭德的魔鏡',
+]};
+function renderChangelog(){
+  const box=$('#changelog');
+  if(store.get('changelogSeen')===CHANGELOG.version){box.hidden=true;box.innerHTML='';return;}
+  box.innerHTML=`<h2>${esc(CHANGELOG.title)}</h2><ul>${CHANGELOG.items.map(t=>`<li>${esc(t)}</li>`).join('')}</ul><button type="button" class="ok" id="changelog-ok">知道了</button>`;
+  box.hidden=false;
+  $('#changelog-ok').onclick=()=>{store.set('changelogSeen',CHANGELOG.version);box.hidden=true;box.innerHTML='';};
+}
+let DATA=null, cat='all', unit=store.get('unit')||'D', sort=store.get('sort')||'price-desc', openKey=null, limit=100, catsBuilt=false;
+const loadArr=k=>{try{const v=JSON.parse(store.get(k)||'[]');return Array.isArray(v)?v:[]}catch{return[]}};
+let favs=new Set(loadArr('favs')), recents=loadArr('recents');
+const ALIAS={'鏡子':'mirror of kalandra','卡蘭德鏡':'mirror of kalandra','d':'神聖石','div':'神聖石','divine':'神聖石','c':'混沌石','chaos':'混沌石','e':'崇高石','ex':'崇高石','exalted':'崇高石','刑具':'brutus','主宰':'master\'s reach','主宰之觸':'master\'s reach','圍攻':'volana','史瓦林盾':'svalinn','點金':'點金石','改造':'改造石','增幅':'增幅石','富豪':'富豪石','瓦爾':'瓦爾寶珠','機會':'機會石','磨刀':'磨刀石','護甲片':'護甲片'};
+function esc(t){return String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function editDist(a,b){const m=a.length,n=b.length;if(Math.abs(m-n)>2)return 9;let prev=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){let cur=[i];for(let j=1;j<=n;j++)cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));prev=cur}return prev[n]}
+function subseq(q,t){let i=0;for(const ch of t)if(ch===q[i])i++;return i===q.length}
+function matchScore(it,q){
+  const fields=[it.zh||'',it.name,it.baseType||'',it.category].map(x=>x.toLowerCase());
+  if(fields.some(f=>f===q))return 0;
+  if(fields.some(f=>f.includes(q)))return 1;
+  const maxD=q.length<=3?1:2;
+  if(fields.some(f=>f.split(/[^a-z0-9\u4e00-\u9fff]+/).some(w=>w&&editDist(q,w)<=maxD)))return 2;
+  if(q.length>=2&&fields.some(f=>subseq(q,f)))return 3;
+  return 9;
+}
+async function copyText(text,btn){
+  const old=btn?btn.textContent:'';
+  try{await navigator.clipboard.writeText(text);if(btn)btn.textContent='已複製 ✓';}
+  catch{const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+    let ok=false;try{ok=document.execCommand('copy')}catch{} ta.remove();
+    if(btn)btn.textContent=ok?'已複製 ✓':'複製失敗，請長按手動複製';}
+  if(btn)setTimeout(()=>btn.textContent=old,1600);
+}
+function shareUrl(it){return location.origin+location.pathname+'?item='+encodeURIComponent(itemKey(it))}
+function priceLine(it){
+  const d=DATA.fetchedAt?new Date(DATA.fetchedAt):null;
+  const t=d&&!isNaN(d)?`，${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`:'';
+  return `${nameLabel(it)} ${it.name}：${priceText(it.priceDivine,'D')}（約 ${priceText(it.priceDivine,'C')}／${priceText(it.priceDivine,'E')}${t}）`;
+}
+function saveRecent(q){q=q.trim();if(q.length<2)return;recents=[q,...recents.filter(x=>x!==q)].slice(0,8);store.set('recents',JSON.stringify(recents));renderRecent();}
+function renderRecent(){
+  $('#recent').innerHTML=recents.length?'<span>最近搜尋</span>'+recents.map(r=>`<button type="button" data-r="${esc(r)}">${esc(r)}</button>`).join(''):'';
+  document.querySelectorAll('#recent button').forEach(b=>b.onclick=()=>{$('#q').value=b.dataset.r;openKey=null;limit=100;render();});
+}
+function goItem(it){cat='all';$('#q').value=it.zh||it.name;openKey=itemKey(it);limit=100;render();
+  const el=document.querySelector(`.row[data-key="${CSS.escape(openKey)}"]`);if(el)el.scrollIntoView({behavior:'smooth',block:'center'});}
+const fmt=(v,d=3)=>{
+  if(v==null||!isFinite(v))return '—';
+  const s=v>=100?v.toFixed(0):v>=10?v.toFixed(1):v>=1?v.toFixed(2):v.toFixed(d);
+  const [a,b]=s.split('.'); return Number(a).toLocaleString('en-US')+(b?'.'+b:'');
+};
 function conv(div,u){ if(div==null)return null; if(u==='D')return div; if(u==='C')return div*DATA.rates.chaos; return div*DATA.rates.exalted; }
 function priceText(div,u){ return fmt(conv(div,u))+' '+u; }
+const VARIANT_ZH={Normal:'普通',Magic:'魔法',Rare:'稀有'};
+function verLabel(it){
+  const b=it.baseType||'';
+  if(b.startsWith('Runemastered'))return '（符文大師版）';
+  if(b.startsWith('Runeforged'))return '（符文鍛造版）';
+  if(it.name==='Grand Spectrum')return {Ruby:'（紅寶石・生命）',Emerald:'（翡翠・精魂）',Sapphire:'（藍寶石・全抗）'}[b]||'';
+  return '';
+}
+let labelCounts={};
+function baseLabel(it){
+  return (it.zh||it.name)+verLabel(it)
+    +(it.variant?'（'+(VARIANT_ZH[it.variant]||it.variant)+'）':'')
+    +(it.corrupted?'（已汙染）':'');
+}
+function nameLabel(it){ // 列表名稱一眼分辨版本；標籤後仍同名者（如務實主義兩種符文大師底材）再附底材
+  const l=baseLabel(it);
+  return labelCounts[l]>1&&it.baseType?l+'（'+it.baseType+'）':l;
+}
 function liquidity(it){
   if(it.listingCount!=null){ const n=it.listingCount; return {t:'上架 '+(n??'—')+' 件', warn:n!=null&&n<10}; }
   const v=it.volumeDivine; return {t:'成交量約 '+fmt(v,1)+' D', warn:v!=null&&v<5};
 }
+function itemKey(it){ return [it.name,it.category,it.variant||'',it.baseType||'',it.corrupted?'c':''].join('|'); }
+function buildCats(){
+  const cats=['all',...new Set(DATA.items.map(i=>i.category))];
+  $('#cats').innerHTML=cats.map(c=>`<button type="button" data-c="${c}">${c==='all'?'全部':c} ${c==='all'?DATA.items.length:DATA.items.filter(i=>i.category===c).length}</button>`).join('');
+  document.querySelectorAll('#cats button').forEach(b=>b.onclick=()=>{cat=b.dataset.c;openKey=null;limit=100;render();});
+  catsBuilt=true;
+}
+function suggestHtml(q){
+  if(!q)return '<p class="note">查無資料。</p>';
+  const near=DATA.items.map(it=>[Math.min(editDist(q,(it.zh||'').toLowerCase()),editDist(q,it.name.toLowerCase())),it])
+    .filter(x=>x[0]<=3).sort((a,b)=>a[0]-b[0]).slice(0,6).map(x=>x[1]);
+  return '<p class="note">查無此名稱，換個關鍵字試試（可搜中文、英文、底材或分類；打錯一兩個字也會自動找相近的）。</p>'
+    +(near.length?'<div class="suggest"><span class="note">你是不是要找：</span><br>'+near.map(it=>`<button type="button" data-sug="${esc(it.zh||it.name)}">${esc(nameLabel(it))}</button>`).join('')+'</div>':'');
+}
+function renderMovers(){
+  const liq=it=>(it.listingCount!=null&&it.listingCount>=20)||(it.volumeDivine!=null&&it.volumeDivine>=20);
+  const pool=DATA.items.filter(it=>it.change7d!=null&&liq(it));
+  const up=[...pool].sort((a,b)=>b.change7d-a.change7d).slice(0,5);
+  const dn=[...pool].sort((a,b)=>a.change7d-b.change7d).slice(0,5);
+  const line=it=>`<button type="button" data-mv="${esc(itemKey(it))}"><span>${esc(nameLabel(it))}</span><span class="${it.change7d>=0?'up':'down'}">${it.change7d>=0?'▲':'▼'} ${Math.abs(it.change7d).toFixed(1)}%</span></button>`;
+  $('#mvbody').innerHTML=`<div><h4 class="up">漲幅 Top 5</h4>${up.map(line).join('')}</div><div><h4 class="down">跌幅 Top 5</h4>${dn.map(line).join('')}</div>`;
+  document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{const it=DATA.items.find(x=>itemKey(x)===b.dataset.mv);if(it)goItem(it);});
+}
 function render(){
   if(!DATA)return;
   document.querySelectorAll('#unit button').forEach(b=>b.classList.toggle('on',b.dataset.u===unit));
-  const age=Math.max(0,Math.round((Date.now()-new Date(DATA.fetchedAt))/60000));
-  $('#meta').innerHTML=`聯盟：${DATA.league}｜資料時間：${new Date(DATA.fetchedAt).toLocaleString('zh-TW')}（約 ${age} 分鐘前，每小時更新）<br>匯率：1 D = ${fmt(DATA.rates.chaos,2)} C = ${fmt(DATA.rates.exalted,0)} E｜來源：poe.ninja（整理官方每小時交易所成交摘要），傳奇為全 roll 中位參考價`;
-  const cats=['all',...new Set(DATA.items.map(i=>i.category))];
-  $('#cats').innerHTML=cats.map(c=>`<button data-c="${c}" class="${cat===c?'on':''}">${c==='all'?'全部':c} ${c==='all'?DATA.items.length:DATA.items.filter(i=>i.category===c).length}</button>`).join('');
-  document.querySelectorAll('#cats button').forEach(b=>b.onclick=()=>{cat=b.dataset.c;openKey=null;render();});
-  const q=$('#q').value.trim().toLowerCase();
-  let rows=DATA.items.filter(it=>(cat==='all'||it.category===cat)&&(!q||(it.zh&&it.zh.includes(q))||it.name.toLowerCase().includes(q)));
-  rows.sort((a,b)=>(b.priceDivine??0)-(a.priceDivine??0));
-  rows=rows.slice(0,100);
-  $('#list').innerHTML=rows.map((it,i)=>{
-    const key=it.name+'|'+it.category+'|'+(it.variant||'')+'|'+i, liq=liquidity(it);
+  if(!catsBuilt)buildCats(); // 只建一次，避免重繪時分類橫滑位置跳回開頭
+  document.querySelectorAll('#cats button').forEach(b=>b.classList.toggle('on',b.dataset.c===cat));
+  $('#sort').value=sort;
+  const fetched=DATA.fetchedAt?new Date(DATA.fetchedAt):null;
+  const age=fetched&&!isNaN(fetched)?Math.max(0,Math.round((Date.now()-fetched)/60000)):null;
+  $('#fresh').innerHTML=`${esc(DATA.league||'')}｜資料更新於 <b>${age==null?'時間不明':age<1?'剛剛':age+' 分鐘前'}</b>${fetched&&!isNaN(fetched)?'（'+fetched.toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+'）':''}｜<b>1D ＝ ${fmt(DATA.rates.chaos,2)}C ＝ ${fmt(DATA.rates.exalted,0)}E</b>${age!=null&&age>90?' <span class="warn">資料可能過舊</span>':''}`;
+  $('#meta').innerHTML=`來源：poe.ninja（整理官方每小時交易所成交摘要），傳奇為全 roll 中位參考價`;
+  const qRaw=$('#q').value.trim().toLowerCase();
+  const q=ALIAS[qRaw]||qRaw;
+  let rows=DATA.items.filter(it=>cat==='all'||it.category===cat);
+  if(q){const scored=rows.map(it=>[matchScore(it,q),it]).filter(x=>x[0]<9);
+    const exact=scored.filter(x=>x[0]<=1);
+    rows=(exact.length?exact:scored).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);}
+  const by={
+    'price-desc':(a,b)=>(b.priceDivine??-1)-(a.priceDivine??-1),
+    'price-asc':(a,b)=>(a.priceDivine??1e18)-(b.priceDivine??1e18),
+    'chg-desc':(a,b)=>(b.change7d??-1e9)-(a.change7d??-1e9),
+    'chg-asc':(a,b)=>(a.change7d??1e9)-(b.change7d??1e9),
+    'name':(a,b)=>nameLabel(a).localeCompare(nameLabel(b),'zh-Hant'),
+  };
+  if(!q)rows.sort(by[sort]||by['price-desc']);
+  $('#count').textContent=`共 ${rows.length} 筆${rows.length>limit?'，顯示前 '+limit+' 筆':''}`;
+  const shown=rows.slice(0,limit);
+  const rowHtml=it=>{
+    const key=itemKey(it), liq=liquidity(it), open=openKey===key;
     const ch=it.change7d==null?'':`<span class="${it.change7d>=0?'up':'down'}">${it.change7d>=0?'▲':'▼'} ${Math.abs(it.change7d).toFixed(1)}%</span>`;
-    let html=`<div class="row" data-key="${key}">${it.icon?`<img loading="lazy" src="${it.icon}" alt="" onerror="this.outerHTML='<div class=ph>?</div>'">`:'<div class="ph">?</div>'}
-    <div class="nm"><div class="zh">${it.zh||it.name}</div><div class="en">${it.name}${it.variant?' · '+({Normal:'普通',Magic:'魔法',Rare:'稀有'}[it.variant]||it.variant):''}${it.baseType&&it.baseType!==it.name?' · '+it.baseType:''}</div></div>
-    <div class="pr"><div class="main">${priceText(it.priceDivine,unit)}</div><div class="sub">${['D','C','E'].filter(u=>u!==unit).map(u=>priceText(it.priceDivine,u)).join(' · ')}</div></div></div>`;
-    if(openKey===key){
-      html+=`<div class="detail">${it.icon?`<img src="${it.icon}" alt="">`:''}<div class="lines">
-      名稱：${it.zh||it.name}（${it.name}）${it.baseType?'<br>底材：'+it.baseType:''}<br>分類：${it.category}${it.variant?' · '+({Normal:'普通',Magic:'魔法',Rare:'稀有'}[it.variant]||it.variant):''}${it.corrupted?' · 已汙染':''}<br>
+    let html=`<div class="row" role="button" tabindex="0" aria-expanded="${open}" data-key="${key.replace(/"/g,'&quot;')}">${it.icon?`<img class="${verLabel(it)?'rf':''}" loading="lazy" src="${it.icon}" alt="" onerror="this.outerHTML='<div class=ph>?</div>'">`:'<div class="ph">?</div>'}
+    <div class="nm"><div class="zh">${nameLabel(it)}</div><div class="en">${it.name}${it.baseType&&it.baseType!==it.name?' · '+it.baseType:''}</div></div>
+    <button type="button" class="starbtn ${favs.has(key)?'on':''}" data-fav="${key.replace(/"/g,'&quot;')}" aria-label="收藏">${favs.has(key)?'★':'☆'}</button>
+    <div class="pr"><div class="main">${priceText(it.priceDivine,unit)}</div><div class="sub">${['D','C','E'].filter(u=>u!==unit).map(u=>priceText(it.priceDivine,u)).join(' · ')}</div>${ch?`<div class="sub">7 日 ${ch}</div>`:''}</div></div>`;
+    if(open){
+      html+=`<div class="detail">${it.icon?`<img class="${verLabel(it)?'rf':''}" src="${it.icon}" alt="" onerror="this.remove()">`:''}<div class="lines">
+      名稱：${nameLabel(it)}（${it.name}）${it.baseType?'<br>底材：'+it.baseType:''}<br>分類：${it.category}<br>
       價格：${['D','C','E'].map(u=>priceText(it.priceDivine,u)).join(' ／ ')}<br>
       7 日漲跌：${ch||'—'}<br>流動性：<span class="${liq.warn?'warn':''}">${liq.t}${liq.warn?'（低，價格不穩）':''}</span>
       ${it.unique?'<br><span class="warn">傳奇為全 roll 中位參考價，特定 roll／洞數／汙染價格請看市集篩選。</span>':''}
-      </div></div>`;
+      </div><div class="acts"><button type="button" class="copy" data-copyprice="${key.replace(/"/g,'&quot;')}">複製價格文字</button><button type="button" class="copy" data-copylink="${key.replace(/"/g,'&quot;')}">複製分享連結</button></div></div>`;
     }
     return html;
-  }).join('')||'<p class="note">查無此名稱，換個關鍵字試試。</p>';
-  document.querySelectorAll('.row').forEach(r=>r.onclick=()=>{openKey=openKey===r.dataset.key?null:r.dataset.key;render();});
+  };
+  // 收藏置頂（無搜尋時顯示）
+  const favItems=DATA.items.filter(it=>favs.has(itemKey(it)));
+  $('#favbox').innerHTML=(!q&&favItems.length)?'<h3>★ 我的收藏</h3>'+favItems.map(rowHtml).join(''):'';
+  $('#list').innerHTML=shown.map(rowHtml).join('')||suggestHtml(q);
+  if(rows.length>limit){
+    $('#list').innerHTML+=`<button type="button" class="more" id="more">顯示更多（還有 ${rows.length-limit} 筆）</button>`;
+    $('#more').onclick=()=>{limit+=100;render();};
+  }
+  document.querySelectorAll('.row').forEach(r=>{
+    const toggle=()=>{openKey=openKey===r.dataset.key?null:r.dataset.key;render();};
+    r.onclick=toggle;
+    r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle();}};
+  });
+  document.querySelectorAll('[data-fav]').forEach(b=>b.onclick=e=>{e.stopPropagation();
+    favs.has(b.dataset.fav)?favs.delete(b.dataset.fav):favs.add(b.dataset.fav);
+    store.set('favs',JSON.stringify([...favs]));render();});
+  document.querySelectorAll('[data-copyprice]').forEach(b=>b.onclick=e=>{e.stopPropagation();
+    const it=DATA.items.find(x=>itemKey(x)===b.dataset.copyprice);if(it)copyText(priceLine(it),b);});
+  document.querySelectorAll('[data-copylink]').forEach(b=>b.onclick=e=>{e.stopPropagation();
+    const it=DATA.items.find(x=>itemKey(x)===b.dataset.copylink);if(it)copyText(shareUrl(it),b);});
+  document.querySelectorAll('[data-sug]').forEach(b=>b.onclick=()=>{$('#q').value=b.dataset.sug;openKey=null;limit=100;render();});
 }
-$('#q').oninput=()=>{openKey=null;render();};
-document.querySelectorAll('#unit button').forEach(b=>b.onclick=()=>{unit=b.dataset.u;localStorage.setItem('unit',unit);render();});
-fetch('data/prices.json').then(r=>r.json()).then(d=>{DATA=d;render();}).catch(()=>{$('#meta').textContent='價格資料載入失敗，請稍後重新整理。';});
+let debounce=null;
+$('#q').oninput=()=>{clearTimeout(debounce);debounce=setTimeout(()=>{openKey=null;limit=100;render();},120);};
+$('#q').addEventListener('keydown',e=>{if(e.key==='Enter')saveRecent($('#q').value);});
+$('#q').addEventListener('change',()=>saveRecent($('#q').value));
+renderRecent();
+renderChangelog();
+document.querySelectorAll('#unit button').forEach(b=>b.onclick=()=>{unit=b.dataset.u;store.set('unit',unit);render();});
+$('#sort').onchange=e=>{sort=e.target.value;store.set('sort',sort);openKey=null;limit=100;render();};
+fetch('data/prices.json?v='+Math.floor(Date.now()/600000)).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();})
+  .then(d=>{DATA=d;labelCounts={};d.items.forEach(it=>{const l=baseLabel(it);labelCounts[l]=(labelCounts[l]||0)+1;});renderMovers();render();
+  const want=new URLSearchParams(location.search).get('item');
+  if(want){const it=d.items.find(x=>itemKey(x)===want)||d.items.find(x=>x.name.toLowerCase()===want.toLowerCase()||x.zh===want);
+    if(it)goItem(it);}}).catch(()=>{$('#meta').textContent='價格資料載入失敗，請稍後重新整理。';});
 
 // 分頁切換
 function tab(which){
@@ -181,7 +364,13 @@ function renderRumours(){
 $('#rq').oninput=renderRumours;
 document.querySelectorAll('#rchips button').forEach(b=>b.onclick=()=>{rcat=b.dataset.c;document.querySelectorAll('#rchips button').forEach(x=>x.classList.toggle('on',x===b));renderRumours();});
 renderRumours();
-document.querySelectorAll('.copy').forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent);b.textContent='已複製';setTimeout(()=>b.textContent='複製',1500);});
+document.querySelectorAll('.copy').forEach(b=>b.onclick=async()=>{
+  const text=document.getElementById(b.dataset.copy).textContent;
+  try{ await navigator.clipboard.writeText(text); b.textContent='已複製'; }
+  catch{ const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select();
+    b.textContent=document.execCommand('copy')?'已複製':'複製失敗，請長按手動複製'; ta.remove(); }
+  setTimeout(()=>b.textContent='複製',1500);
+});
 </script>
 </body>
 </html>
