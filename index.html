@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d1420">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>POE2 價格查詢＋炸墳流言表</title>
 <style>
 :root{--bg:#0d1420;--card:#16202f;--line:#26354a;--text:#e8eef6;--muted:#93a5bb;--accent:#e8b64c;--up:#ff6b5e;--down:#4ecb71}
@@ -73,6 +77,31 @@ td:first-child,th:first-child{width:28px;text-align:center}
 #changelog ul{margin:0 0 10px;padding-left:20px;font-size:14px;line-height:1.7}
 #changelog .ok{display:block;width:100%;padding:12px;font-size:15px;font-weight:700;border:none;border-radius:10px;background:var(--accent);color:#111}
 @media(min-width:900px){#fresh{max-width:1180px;margin:-2px auto 8px}.mv{grid-template-columns:1fr 1fr}}
+.liqtag{color:#ffb84d;border:1px solid #ffb84d;border-radius:6px;padding:0 4px;font-size:11px}
+.spark{vertical-align:middle}
+.cartbtn{flex:none;background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:15px;padding:5px 7px}
+#alertbox{background:#2a1d12;border:1px solid #ffb84d;border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:14px;line-height:1.7}
+#alertbox b{color:#ffb84d}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+#modal[hidden]{display:none}
+#modal .sheet{background:var(--card);border:1px solid var(--line);border-radius:16px 16px 0 0;padding:16px;width:100%;max-width:560px;max-height:88vh;overflow:auto}
+@media(min-width:700px){#modal{align-items:center}#modal .sheet{border-radius:16px}}
+#modal .close{float:right;background:none;border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px 12px;font-size:15px}
+#modal h2{font-size:18px;margin:0 40px 4px 0}
+#modal .mods{font-size:14px;line-height:1.8;color:#cfe0f2}
+#modal .mods .imp{color:#9fc3ff}
+#modal input[type=number]{width:110px;padding:9px;font-size:15px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+.toolbox{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 12px}
+.toolbox h3{margin:0 0 8px;color:var(--accent);font-size:16px}
+.cartrow{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0;font-size:14px}
+.cartrow .nm{flex:1;min-width:0}
+.cartrow input{width:64px;padding:7px;font-size:15px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+.cartrow button{background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);padding:6px 10px}
+.total{font-size:16px;font-weight:700;color:var(--accent);margin:10px 0}
+.rx label{display:inline-block;margin:0 12px 10px 0;font-size:15px}
+.rx select{padding:7px}
+#rxout{width:100%;padding:11px;font-size:14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+#offlinebar{background:#3a2410;color:#ffb84d;border-radius:10px;padding:9px 12px;margin:0 0 10px;font-size:14px}
 
 @media(min-width:900px){
  header{padding:14px 24px 0}
@@ -98,12 +127,12 @@ td:first-child,th:first-child{width:28px;text-align:center}
 <div id="fresh">載入價格資料中…</div>
 <div class="tabs">
 <button id="tab-price" class="on">價格查詢</button>
-<button id="tab-rumour">炸墳流言表</button>
+<button id="tab-rumour">炸墳流言表</button><button id="tab-tools">工具</button>
 </div>
 </header>
 <main>
 <section id="page-price">
-<div id="changelog" hidden></div>
+<div id="changelog" hidden></div><div id="offlinebar" hidden></div><div id="alertbox" hidden></div>
 <input type="search" id="q" placeholder="輸入中文或英文名稱，例：史瓦林 / Svalinn" aria-label="搜尋物品名稱">
 <div class="recent" id="recent"></div>
 <div class="unit" id="unit">
@@ -112,7 +141,7 @@ td:first-child,th:first-child{width:28px;text-align:center}
 <div class="cats" id="cats"></div>
 <div class="toolbar"><label for="sort">排序</label><select id="sort">
 <option value="price-desc">價格：高 → 低</option><option value="price-asc">價格：低 → 高</option>
-<option value="chg-desc">7 日漲幅</option><option value="chg-asc">7 日跌幅</option><option value="name">名稱</option>
+<option value="chg-desc">7 日漲幅</option><option value="chg-asc">7 日跌幅</option><option value="name">名稱</option><option value="liq-desc">流動性：高 → 低</option>
 </select><span class="count" id="count"></span></div>
 <div class="meta" id="meta">載入價格資料中…</div>
 <details id="movers"><summary>📈 7 日漲跌榜（流動性足夠者）</summary><div class="mv" id="mvbody"></div></details>
@@ -135,17 +164,36 @@ td:first-child,th:first-child{width:28px;text-align:center}
 <button class="copy" data-copy="regex2">複製</button></p>
 <p class="note">來源：<a href="https://devilcatpoe.com/leagues/expedition-0-5-5">DevilCat 探險全攻略</a>（0.5.5 版，碑牌正則已更新至 1.0）、<a href="https://poe2db.tw/tw/Island_Rumours">poe2db.tw 島嶼傳言</a>。瘋狂酋長一條為 1.0 補上（DevilCat 表未收）。</p>
 </section>
+<section id="page-tools" hidden>
+<div class="toolbox"><h3>🛒 批量估價購物車</h3>
+<div id="cartlist"></div><div class="total" id="carttotal"></div>
+<div class="acts" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="copy" id="cartshare">複製清單分享連結</button><button type="button" class="copy" id="cartclear">清空</button></div>
+<p class="note">在價格列表點 🛒 加入；連結開啟後會還原清單。</p></div>
+<div class="toolbox"><h3>🔔 到價提醒（本機版）</h3><div id="alertlist"></div>
+<p class="note">在物品詳情設定目標價（D）。這是本機版：開站或資料載入時才檢查，達標會在價格頁上方提示，不會推播。</p></div>
+<div class="toolbox rx"><h3>🔍 倉庫搜尋 Regex 產生器</h3>
+<p class="note">勾選想要的詞綴（換界石／碑牌常用，詞綴片段依 DevilCat 1.0 正則查證），產生字串貼到遊戲倉庫搜尋框。</p>
+<div id="rxchecks"></div>
+<label>物品稀有度 <select id="rxrar"><option value="">不限</option><option value="40">≥40%</option><option value="60">≥60%</option><option value="80">≥80%</option></select></label>
+<label>怪物效能 <select id="rxeff"><option value="">不限</option><option value="30">≥30%</option><option value="50">≥50%</option></select></label>
+<label>換界石掉落 <select id="rxdrop"><option value="">不限</option><option value="120">≥120%</option></select></label>
+<label>階級 <select id="rxtier"><option value="">不限</option><option>14</option><option>15</option><option>16</option></select></label>
+<input id="rxout" readonly placeholder="勾選後自動產生">
+<div style="margin-top:8px"><button type="button" class="copy" id="rxcopy">複製 Regex</button></div></div>
+</section>
 </main>
+<div id="modal" hidden><div class="sheet" id="sheet"></div></div>
 <script>
 const $=s=>document.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 // 更新公告：改版時只改這裡（version 改新值，公告就會再跳出來給所有人看一次）
-const CHANGELOG={version:'2026-12-25',title:'✨ 12/25 更新',items:[
-  '頁首新增新鮮度匯率條：一眼看到資料幾分鐘前更新、1D＝？C／？E',
-  '收藏＋最近搜尋：點星號收藏常查的物品，置頂顯示；搜尋框下方有最近搜尋',
-  '單品分享連結＋複製價格：點開物品可一鍵複製價格文字或分享連結，貼 LINE 討論',
-  '新增 7 日漲跌榜：漲幅、跌幅 Top 5（已濾掉低流動性）',
-  '搜尋升級：打錯一兩個字也找得到；打「鏡子」可找到卡蘭德的魔鏡',
+const CHANGELOG={version:'2026-12-25b',title:'✨ 12/25 更新（第二彈）',items:[
+  '流動性指標：每件顯示上架數／成交量，低流動性標「價格僅供參考」，可依流動性排序',
+  '7 日走勢小圖＋詳情彈窗：點物品看走勢、詞綴、需求等級，可跳官方交易站搜尋',
+  '批量估價購物車：點 🛒 加入多件自動加總 D/C/E，清單可分享連結（工具分頁）',
+  '到價提醒（本機版）：詳情設定目標價，開站達標會提示',
+  '可加入手機主畫面（PWA），離線也能看上次資料',
+  '倉庫搜尋 Regex 產生器：勾詞綴產生換界石／碑牌搜尋字串（工具分頁）',
 ]};
 function renderChangelog(){
   const box=$('#changelog');
@@ -157,6 +205,74 @@ function renderChangelog(){
 let DATA=null, cat='all', unit=store.get('unit')||'D', sort=store.get('sort')||'price-desc', openKey=null, limit=100, catsBuilt=false;
 const loadArr=k=>{try{const v=JSON.parse(store.get(k)||'[]');return Array.isArray(v)?v:[]}catch{return[]}};
 let favs=new Set(loadArr('favs')), recents=loadArr('recents');
+const loadObj=k=>{try{const v=JSON.parse(store.get(k)||'{}');return v&&typeof v==='object'?v:{}}catch{return{}}};
+let cart=loadObj('cart'), alerts=loadObj('alerts');
+function sparkSvg(it){const d=it.spark;if(!Array.isArray(d)||d.length<2)return '';
+  const mn=Math.min(...d),mx=Math.max(...d),rg=(mx-mn)||1;
+  const pts=d.map((v,i)=>`${(i/(d.length-1)*46+1).toFixed(1)},${(15-(v-mn)/rg*13).toFixed(1)}`).join(' ');
+  return `<svg class="spark" width="48" height="16" viewBox="0 0 48 16"><polyline points="${pts}" fill="none" stroke="${(it.change7d??0)>=0?'#ff6b5e':'#4ecb71'}" stroke-width="1.6"/></svg>`;}
+let liqMax={list:1,vol:1};
+function liqVal(it){ // 上架數與成交量單位不同，用各自最大值正規化後比較
+  if(it.listingCount!=null)return it.listingCount/liqMax.list;
+  if(it.volumeDivine!=null)return it.volumeDivine/liqMax.vol;
+  return -1;}
+function tradeUrl(it){const q={query:{status:{option:'online'},name:it.name},sort:{price:'asc'}};
+  return 'https://www.pathofexile.com/trade2/search/poe2/'+encodeURIComponent(DATA.league||'Standard')+'?q='+encodeURIComponent(JSON.stringify(q));}
+function saveCart(){store.set('cart',JSON.stringify(cart));renderCart();}
+function addCart(key){cart[key]=(cart[key]||0)+1;saveCart();}
+function cartUrl(){const c=Object.entries(cart).map(([k,v])=>encodeURIComponent(k)+':'+v).join(',');
+  return location.origin+location.pathname+(c?'?cart='+c:'');}
+function renderCart(){const box=$('#cartlist');if(!box)return;
+  if(!DATA){box.innerHTML='<p class="note">載入中…</p>';return;}
+  const rows=Object.entries(cart).map(([k,qty])=>[DATA.items.find(x=>itemKey(x)===k),qty,k]).filter(x=>x[0]);
+  box.innerHTML=rows.length?rows.map(([it,qty,k])=>`<div class="cartrow"><div class="nm">${esc(nameLabel(it))}<br><span class="sub" style="color:var(--muted)">${priceText(it.priceDivine,'D')}／件</span></div>
+    <input type="number" min="1" value="${qty}" data-cartqty="${esc(k)}" aria-label="數量">
+    <div>${priceText(it.priceDivine*qty,'D')}</div><button type="button" data-cartdel="${esc(k)}">移除</button></div>`).join('')
+    :'<p class="note">清單是空的，去價格列表點 🛒 加入。</p>';
+  const tot=rows.reduce((a,[it,qty])=>a+(it.priceDivine||0)*qty,0);
+  $('#carttotal').textContent=rows.length?`總計 ${priceText(tot,'D')}（約 ${priceText(tot,'C')}／${priceText(tot,'E')}）`:'';
+  document.querySelectorAll('[data-cartqty]').forEach(inp=>inp.onchange=()=>{const v=Math.max(1,parseInt(inp.value)||1);cart[inp.dataset.cartqty]=v;saveCart();});
+  document.querySelectorAll('[data-cartdel]').forEach(b=>b.onclick=()=>{delete cart[b.dataset.cartdel];saveCart();});
+}
+function renderAlerts(){const box=$('#alertlist');if(!box||!DATA)return;
+  const rows=Object.entries(alerts).map(([k,t])=>[DATA.items.find(x=>itemKey(x)===k),t,k]).filter(x=>x[0]);
+  box.innerHTML=rows.length?rows.map(([it,t,k])=>`<div class="cartrow"><div class="nm">${esc(nameLabel(it))}<br><span style="color:var(--muted)">現價 ${priceText(it.priceDivine,'D')}／目標 ${fmt(t)} D ${it.priceDivine<=t?'✅ 已達標':''}</span></div>
+    <button type="button" data-alertdel="${esc(k)}">刪除</button></div>`).join('')
+    :'<p class="note">還沒有提醒。點開任一物品詳情可設定目標價。</p>';
+  document.querySelectorAll('[data-alertdel]').forEach(b=>b.onclick=()=>{delete alerts[b.dataset.alertdel];store.set('alerts',JSON.stringify(alerts));renderAlerts();checkAlerts();});
+}
+function checkAlerts(){const box=$('#alertbox');if(!box||!DATA)return;
+  const hit=Object.entries(alerts).map(([k,t])=>[DATA.items.find(x=>itemKey(x)===k),t]).filter(([it,t])=>it&&it.priceDivine!=null&&it.priceDivine<=t);
+  box.hidden=!hit.length;
+  box.innerHTML=hit.length?'<b>🔔 到價提醒達標</b><br>'+hit.map(([it,t])=>`${esc(nameLabel(it))} 現價 ${priceText(it.priceDivine,'D')} ≤ 目標 ${fmt(t)} D`).join('<br>'):'';
+}
+function openModal(it){const key=itemKey(it),liq=liquidity(it);
+  const ch=it.change7d==null?'—':`<span class="${it.change7d>=0?'up':'down'}">${it.change7d>=0?'▲':'▼'} ${Math.abs(it.change7d).toFixed(1)}%</span>`;
+  $('#sheet').innerHTML=`<button type="button" class="close" id="mclose">✕ 關閉</button>
+  <h2>${esc(nameLabel(it))}</h2><div class="en" style="color:var(--muted)">${esc(it.name)}${it.baseType?' · '+esc(it.baseType):''} · ${esc(it.category)}</div>
+  <div style="text-align:center;margin:10px 0">${it.icon?`<img class="${verLabel(it)?'rf':''}" src="${it.icon}" style="max-width:110px;max-height:110px" onerror="this.remove()">`:''}<div>${sparkSvg(it)} 7 日 ${ch}</div></div>
+  <div class="lines" style="line-height:1.9;font-size:15px">價格：<b style="color:var(--accent)">${['D','C','E'].map(u=>priceText(it.priceDivine,u)).join(' ／ ')}</b><br>
+  流動性：<span class="${liq.warn?'warn':''}">${liq.t}${liq.warn?' <span class="liqtag">價格僅供參考</span>':''}</span>
+  ${it.levelRequired?`<br>需求等級：${it.levelRequired}`:''}${it.variant?`<br>版本：${esc(VARIANT_ZH[it.variant]||it.variant)}`:''}${it.corrupted?'<br>已汙染':''}
+  ${it.unique?'<br><span class="warn">傳奇為全 roll 中位參考價，特定 roll／洞數／汙染請看市集篩選。</span>':''}</div>
+  ${(it.implicit?.length||it.explicit?.length)?`<div class="mods">${(it.implicit||[]).map(m=>`<div class="imp">${esc(m)}</div>`).join('')}${(it.explicit||[]).map(m=>`<div>${esc(m)}</div>`).join('')}</div>`:''}
+  <div class="detail" style="border:none;padding:0;margin-top:12px"><div class="acts">
+  <button type="button" class="copy" id="mcopyprice">複製價格文字</button>
+  <button type="button" class="copy" id="mcopylink">複製分享連結</button>
+  <button type="button" class="copy" id="mcart">🛒 加入購物車</button>
+  <a class="copy" style="text-decoration:none" href="${tradeUrl(it)}" target="_blank" rel="noopener">官方交易站搜尋 ↗</a></div>
+  <div class="acts"><label>目標價 <input type="number" id="mtarget" min="0" step="any" placeholder="D" value="${alerts[key]??''}"> D</label>
+  <button type="button" class="copy" id="malert">設定到價提醒</button></div></div>`;
+  $('#modal').hidden=false;
+  $('#mclose').onclick=()=>{$('#modal').hidden=true;};
+  $('#mcopyprice').onclick=e=>copyText(priceLine(it),e.target);
+  $('#mcopylink').onclick=e=>copyText(shareUrl(it),e.target);
+  $('#mcart').onclick=e=>{addCart(key);e.target.textContent='已加入 ✓';setTimeout(()=>e.target.textContent='🛒 加入購物車',1400);};
+  $('#malert').onclick=e=>{const v=parseFloat($('#mtarget').value);
+    if(!(v>0)){e.target.textContent='請輸入目標價';return;}
+    alerts[key]=v;store.set('alerts',JSON.stringify(alerts));renderAlerts();checkAlerts();
+    e.target.textContent='已設定 ✓（本機版，開站檢查）';};
+}
 const ALIAS={'鏡子':'mirror of kalandra','卡蘭德鏡':'mirror of kalandra','d':'神聖石','div':'神聖石','divine':'神聖石','c':'混沌石','chaos':'混沌石','e':'崇高石','ex':'崇高石','exalted':'崇高石','刑具':'brutus','主宰':'master\'s reach','主宰之觸':'master\'s reach','圍攻':'volana','史瓦林盾':'svalinn','點金':'點金石','改造':'改造石','增幅':'增幅石','富豪':'富豪石','瓦爾':'瓦爾寶珠','機會':'機會石','磨刀':'磨刀石','護甲片':'護甲片'};
 function esc(t){return String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function editDist(a,b){const m=a.length,n=b.length;if(Math.abs(m-n)>2)return 9;let prev=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){let cur=[i];for(let j=1;j<=n;j++)cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));prev=cur}return prev[n]}
@@ -217,8 +333,8 @@ function nameLabel(it){ // 列表名稱一眼分辨版本；標籤後仍同名�
   return labelCounts[l]>1&&it.baseType?l+'（'+it.baseType+'）':l;
 }
 function liquidity(it){
-  if(it.listingCount!=null){ const n=it.listingCount; return {t:'上架 '+(n??'—')+' 件', warn:n!=null&&n<10}; }
-  const v=it.volumeDivine; return {t:'成交量約 '+fmt(v,1)+' D', warn:v!=null&&v<5};
+  if(it.listingCount!=null){ const n=it.listingCount; return {t:'上架 '+(n??'—')+' 件', warn:n!=null&&n<20}; }
+  const v=it.volumeDivine; return {t:'成交量約 '+fmt(v,1)+' D', warn:v!=null&&v<20};
 }
 function itemKey(it){ return [it.name,it.category,it.variant||'',it.baseType||'',it.corrupted?'c':''].join('|'); }
 function buildCats(){
@@ -264,7 +380,7 @@ function render(){
     'price-asc':(a,b)=>(a.priceDivine??1e18)-(b.priceDivine??1e18),
     'chg-desc':(a,b)=>(b.change7d??-1e9)-(a.change7d??-1e9),
     'chg-asc':(a,b)=>(a.change7d??1e9)-(b.change7d??1e9),
-    'name':(a,b)=>nameLabel(a).localeCompare(nameLabel(b),'zh-Hant'),
+    'name':(a,b)=>nameLabel(a).localeCompare(nameLabel(b),'zh-Hant'),'liq-desc':(a,b)=>liqVal(b)-liqVal(a),
   };
   if(!q)rows.sort(by[sort]||by['price-desc']);
   $('#count').textContent=`共 ${rows.length} 筆${rows.length>limit?'，顯示前 '+limit+' 筆':''}`;
@@ -275,7 +391,10 @@ function render(){
     let html=`<div class="row" role="button" tabindex="0" aria-expanded="${open}" data-key="${key.replace(/"/g,'&quot;')}">${it.icon?`<img class="${verLabel(it)?'rf':''}" loading="lazy" src="${it.icon}" alt="" onerror="this.outerHTML='<div class=ph>?</div>'">`:'<div class="ph">?</div>'}
     <div class="nm"><div class="zh">${nameLabel(it)}</div><div class="en">${it.name}${it.baseType&&it.baseType!==it.name?' · '+it.baseType:''}</div></div>
     <button type="button" class="starbtn ${favs.has(key)?'on':''}" data-fav="${key.replace(/"/g,'&quot;')}" aria-label="收藏">${favs.has(key)?'★':'☆'}</button>
-    <div class="pr"><div class="main">${priceText(it.priceDivine,unit)}</div><div class="sub">${['D','C','E'].filter(u=>u!==unit).map(u=>priceText(it.priceDivine,u)).join(' · ')}</div>${ch?`<div class="sub">7 日 ${ch}</div>`:''}</div></div>`;
+    <button type="button" class="cartbtn" data-cart="${key.replace(/"/g,'&quot;')}" aria-label="加入購物車">🛒</button>
+    <div class="pr"><div class="main">${priceText(it.priceDivine,unit)}</div><div class="sub">${['D','C','E'].filter(u=>u!==unit).map(u=>priceText(it.priceDivine,u)).join(' · ')}</div>
+    <div class="sub">${sparkSvg(it)} ${ch?`7 日 ${ch}`:''}</div>
+    <div class="sub ${liq.warn?'warn':''}">${liq.t}${liq.warn?' <span class="liqtag">價格僅供參考</span>':''}</div></div></div>`;
     if(open){
       html+=`<div class="detail">${it.icon?`<img class="${verLabel(it)?'rf':''}" src="${it.icon}" alt="" onerror="this.remove()">`:''}<div class="lines">
       名稱：${nameLabel(it)}（${it.name}）${it.baseType?'<br>底材：'+it.baseType:''}<br>分類：${it.category}<br>
@@ -295,13 +414,15 @@ function render(){
     $('#more').onclick=()=>{limit+=100;render();};
   }
   document.querySelectorAll('.row').forEach(r=>{
-    const toggle=()=>{openKey=openKey===r.dataset.key?null:r.dataset.key;render();};
+    const toggle=()=>{const it=DATA.items.find(x=>itemKey(x)===r.dataset.key);if(it)openModal(it);};
     r.onclick=toggle;
     r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle();}};
   });
   document.querySelectorAll('[data-fav]').forEach(b=>b.onclick=e=>{e.stopPropagation();
     favs.has(b.dataset.fav)?favs.delete(b.dataset.fav):favs.add(b.dataset.fav);
     store.set('favs',JSON.stringify([...favs]));render();});
+  document.querySelectorAll('[data-cart]').forEach(b=>b.onclick=e=>{e.stopPropagation();addCart(b.dataset.cart);
+    b.textContent='✓';setTimeout(()=>b.textContent='🛒',1200);});
   document.querySelectorAll('[data-copyprice]').forEach(b=>b.onclick=e=>{e.stopPropagation();
     const it=DATA.items.find(x=>itemKey(x)===b.dataset.copyprice);if(it)copyText(priceLine(it),b);});
   document.querySelectorAll('[data-copylink]').forEach(b=>b.onclick=e=>{e.stopPropagation();
@@ -317,17 +438,41 @@ renderChangelog();
 document.querySelectorAll('#unit button').forEach(b=>b.onclick=()=>{unit=b.dataset.u;store.set('unit',unit);render();});
 $('#sort').onchange=e=>{sort=e.target.value;store.set('sort',sort);openKey=null;limit=100;render();};
 fetch('data/prices.json?v='+Math.floor(Date.now()/600000)).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();})
-  .then(d=>{DATA=d;labelCounts={};d.items.forEach(it=>{const l=baseLabel(it);labelCounts[l]=(labelCounts[l]||0)+1;});renderMovers();render();
+  .then(d=>{DATA=d;liqMax={list:Math.max(1,...d.items.map(i=>i.listingCount||0)),vol:Math.max(1,...d.items.map(i=>i.volumeDivine||0))};labelCounts={};d.items.forEach(it=>{const l=baseLabel(it);labelCounts[l]=(labelCounts[l]||0)+1;});renderMovers();render();
+  const cartParam=new URLSearchParams(location.search).get('cart');
+  if(cartParam){cart={};cartParam.split(',').forEach(p=>{const i=p.lastIndexOf(':');if(i>0)cart[decodeURIComponent(p.slice(0,i))]=Math.max(1,parseInt(p.slice(i+1))||1);});
+    store.set('cart',JSON.stringify(cart));}
+  renderCart();renderAlerts();checkAlerts();
+  if(!navigator.onLine){const ob=$('#offlinebar');ob.hidden=false;
+    ob.textContent='📴 離線模式：顯示上次快取資料（'+(d.fetchedAt?new Date(d.fetchedAt).toLocaleString('zh-TW'):'時間不明')+'）';}
   const want=new URLSearchParams(location.search).get('item');
   if(want){const it=d.items.find(x=>itemKey(x)===want)||d.items.find(x=>x.name.toLowerCase()===want.toLowerCase()||x.zh===want);
-    if(it)goItem(it);}}).catch(()=>{$('#meta').textContent='價格資料載入失敗，請稍後重新整理。';});
+    if(it){goItem(it);openModal(it);}}}).catch(()=>{$('#meta').textContent='價格資料載入失敗，請稍後重新整理。';});
 
 // 分頁切換
 function tab(which){
-  $('#page-price').hidden=which!=='price'; $('#page-rumour').hidden=which!=='rumour';
-  $('#tab-price').classList.toggle('on',which==='price'); $('#tab-rumour').classList.toggle('on',which==='rumour');
+  $('#page-price').hidden=which!=='price'; $('#page-rumour').hidden=which!=='rumour'; $('#page-tools').hidden=which!=='tools';
+  $('#tab-price').classList.toggle('on',which==='price'); $('#tab-rumour').classList.toggle('on',which==='rumour'); $('#tab-tools').classList.toggle('on',which==='tools');
+  if(which==='tools'){renderCart();renderAlerts();}
 }
-$('#tab-price').onclick=()=>tab('price'); $('#tab-rumour').onclick=()=>tab('rumour');
+$('#tab-price').onclick=()=>tab('price'); $('#tab-rumour').onclick=()=>tab('rumour'); $('#tab-tools').onclick=()=>tab('tools');
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')$('#modal').hidden=true;});
+$('#cartshare').onclick=e=>copyText(cartUrl(),e.target);
+$('#cartclear').onclick=()=>{cart={};saveCart();};
+// Regex 產生器（詞綴片段依 DevilCat 1.0 探險正則查證：效用/變動詞/物品稀有度/傳奇/日誌/符文詞；數值模式同其地圖正則）
+const RX=[['效用','效用'],['額外變動詞綴','變動詞'],['物品稀有度','物品稀有度'],['怪物效能','怪物效能'],['換界石掉落','換界石掉落'],['傳奇','傳奇'],['探險日誌','日誌'],['符文詞綴','符文詞']];
+$('#rxchecks').innerHTML=RX.map(([label,frag])=>`<label><input type="checkbox" data-rx="${frag}"> ${label}</label>`).join('');
+function renderRx(){const parts=[...document.querySelectorAll('[data-rx]:checked')].map(x=>x.dataset.rx);
+  const num=(id,word)=>{const v=$(id).value;if(!v)return;
+    const tens=Math.floor(v/10);parts.push(word+'.*('+(tens<10?'['+tens+'-9][0-9]|[1-9][0-9]{2}':'1['+(tens-10)+'-9][0-9]')+')');};
+  num('#rxrar','物品稀有度');num('#rxeff','怪物效能');num('#rxdrop','換界石掉落');
+  if($('#rxtier').value)parts.push('階級 '+$('#rxtier').value);
+  $('#rxout').value=parts.length?'"'+[...new Set(parts)].join('|')+'"':'';}
+document.querySelectorAll('[data-rx]').forEach(x=>x.onchange=renderRx);
+['#rxrar','#rxeff','#rxdrop','#rxtier'].forEach(id=>$(id).onchange=renderRx);
+$('#rxcopy').onclick=e=>{if($('#rxout').value)copyText($('#rxout').value,e.target);};
+// PWA
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 
 // 流言表（DevilCat 攻略評級 ⭐；瘋狂酋長為 1.0 補上）
 const RUMOURS=[
