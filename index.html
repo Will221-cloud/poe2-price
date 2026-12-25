@@ -98,6 +98,13 @@ td:first-child,th:first-child{width:28px;text-align:center}
 .cartrow input{width:64px;padding:7px;font-size:15px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
 .cartrow button{background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);padding:6px 10px}
 .total{font-size:16px;font-weight:700;color:var(--accent);margin:10px 0}
+#buildurl{width:100%;padding:12px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+#buildtext{width:100%;min-height:110px;padding:11px;font-size:15px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+.buildrow{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0;cursor:pointer}
+.buildrow img{width:38px;height:38px;object-fit:contain;flex:none}
+.buildrow .nm{flex:1;min-width:0}.buildrow .pr{text-align:right;flex:none}
+.buildrow select{max-width:150px;padding:6px;font-size:13px}
+.buildrow .rm{background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);padding:6px 9px;flex:none}
 .rx label{display:inline-block;margin:0 12px 10px 0;font-size:15px}
 .rx select{padding:7px}
 #rxout{width:100%;padding:11px;font-size:14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
@@ -165,6 +172,15 @@ td:first-child,th:first-child{width:28px;text-align:center}
 <p class="note">來源：<a href="https://devilcatpoe.com/leagues/expedition-0-5-5">DevilCat 探險全攻略</a>（0.5.5 版，碑牌正則已更新至 1.0）、<a href="https://poe2db.tw/tw/Island_Rumours">poe2db.tw 島嶼傳言</a>。瘋狂酋長一條為 1.0 補上（DevilCat 表未收）。</p>
 </section>
 <section id="page-tools" hidden>
+<div class="toolbox"><h3>🧭 流派裝備過濾</h3>
+<p class="note">貼上流派攻略網址（Mobalytics、巴哈、Maxroll、poe2db、YouTube 等），網站會抓取該頁文字、比對裝備名稱，列出價格與總造價。抓取會經過第三方公開代理（r.jina.ai／allorigins／codetabs）轉送，只讀取公開頁面文字、不執行外部腳本；請勿貼含私人資訊的網址。</p>
+<input id="buildurl" type="url" inputmode="url" placeholder="貼上攻略網址，例：https://mobalytics.gg/poe-2/builds/…" aria-label="攻略網址">
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="copy" id="buildgo" style="font-weight:700">判別裝備</button></div>
+<div class="note" id="buildstatus" style="margin-top:8px"></div>
+<div id="buildresults"></div>
+<details id="buildpaste" style="margin-top:10px"><summary style="cursor:pointer;color:var(--accent)">抓不到？改貼攻略文字</summary>
+<textarea id="buildtext" placeholder="把攻略的裝備段落文字貼在這裡，一樣會比對"></textarea>
+<div style="margin-top:8px"><button type="button" class="copy" id="buildtextgo">用文字判別</button></div></details></div>
 <div class="toolbox"><h3>🛒 批量估價購物車</h3>
 <div id="cartlist"></div><div class="total" id="carttotal"></div>
 <div class="acts" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="copy" id="cartshare">複製清單分享連結</button><button type="button" class="copy" id="cartclear">清空</button></div>
@@ -187,8 +203,8 @@ td:first-child,th:first-child{width:28px;text-align:center}
 const $=s=>document.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 // 更新公告：改版時只改這裡（version 改新值，公告就會再跳出來給所有人看一次）
-const CHANGELOG={version:'2026-12-25d',title:'✨ 12/25 更新（第四彈）',items:[
-  '詳情可跳 poe2db 裝備資訊：點開任一物品詳情，按「在 poe2db 查看」就能看該裝備／道具的效果說明，通貨、符文、精髓、碑牌等所有分類都支援',
+const CHANGELOG={version:'2026-12-25e',title:'✨ 12/25 更新（第五彈）',items:[
+  '流派裝備過濾：工具分頁貼上攻略網址（Mobalytics、巴哈、Maxroll 等），自動判別該流派提到的裝備、列價格與總造價，可一鍵全部加入購物車；抓不到時可改貼攻略文字',
 ]};
 function renderChangelog(){
   const box=$('#changelog');
@@ -466,6 +482,147 @@ $('#tab-price').onclick=()=>tab('price'); $('#tab-rumour').onclick=()=>tab('rumo
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')$('#modal').hidden=true;});
 $('#cartshare').onclick=e=>copyText(cartUrl(),e.target);
 $('#cartclear').onclick=()=>{cart={};saveCart();};
+
+// 流派裝備過濾：貼攻略網址 → 經公開代理抓公開頁面文字 → 比對物品中英文名（長名優先、佔位避免短名誤中）
+let buildHits=[]; // [{items:[同名版本...],count,sel:選中版本index,removed}]
+function normText(t){return String(t||'').replace(/[’‘]/g,"'").replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#0?39;|&apos;/g,"'").toLowerCase();}
+function htmlToText(raw){
+  let t=String(raw||'');
+  if(/<\/?[a-z][\s\S]*>/i.test(t)){
+    try{const doc=new DOMParser().parseFromString(t,'text/html');
+      doc.querySelectorAll('script,style,noscript,svg').forEach(e=>e.remove());
+      const alts=[...doc.querySelectorAll('img[alt],a[title]')].map(e=>e.getAttribute('alt')||e.getAttribute('title')||'').join('\n');
+      const hrefs=[...doc.querySelectorAll('a[href]')].map(e=>decodeURIComponent(e.getAttribute('href')||'').replace(/[_-]/g,' ')).join('\n');
+      t=(doc.body?doc.body.textContent:'')+'\n'+alts+'\n'+hrefs;
+    }catch{t=t.replace(/<[^>]+>/g,' ');}
+  }
+  return t.slice(0,900000);
+}
+function matchBuildText(raw){
+  const text=normText(htmlToText(raw));
+  // 建 pattern：中英文名；中文至少 2 字、英文至少 4 字，避免單字誤判
+  const pats=[];
+  DATA.items.forEach((it,idx)=>{
+    if(it.zh&&it.zh.length>=2)pats.push({p:it.zh.toLowerCase(),idx,zh:1});
+    if(it.name&&it.name.length>=4)pats.push({p:it.name.toLowerCase(),idx,zh:0});
+  });
+  pats.sort((a,b)=>b.p.length-a.p.length); // 長名優先
+  const claimed=[]; // 已被長名佔用的區間 [start,end)
+  const overlaps=(a,b)=>claimed.some(([x,y])=>a<y&&b>x);
+  const hits=new Map(); // name|category -> {items,count}
+  for(const {p,idx,zh} of pats){
+    let pos=0,count=0;
+    while(true){
+      const i=text.indexOf(p,pos); if(i<0)break;
+      const j=i+p.length; pos=j;
+      if(!zh){const before=text[i-1]||' ',after=text[j]||' ';
+        if(/[a-z0-9]/.test(before)||/[a-z0-9]/.test(after))continue;} // 英文詞界
+      if(overlaps(i,j))continue;
+      claimed.push([i,j]); count++;
+    }
+    if(!count)continue;
+    const it=DATA.items[idx],key=it.name+'|'+it.category;
+    if(!hits.has(key))hits.set(key,{items:[],count:0});
+    const h=hits.get(key); h.count+=count;
+    if(!h.items.includes(it))h.items.push(it);
+  }
+  // 同名其他版本也補進來供選擇（即使該版本名稱未直接出現）
+  for(const h of hits.values()){
+    const rep=h.items[0];
+    DATA.items.forEach(it=>{if(it.name===rep.name&&it.category===rep.category&&!h.items.includes(it))h.items.push(it);});
+    h.items.sort((a,b)=>(b.listingCount||0)-(a.listingCount||0)); // 預設選流動性最高版本
+    h.sel=0; h.removed=false;
+  }
+  return [...hits.values()].sort((a,b)=>b.count-a.count||(b.items[0].priceDivine||0)-(a.items[0].priceDivine||0));
+}
+const BUILD_PROXIES=[
+  ['直連',u=>u],
+  ['r.jina.ai',u=>'https://r.jina.ai/'+u],
+  ['allorigins',u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u)],
+  ['codetabs',u=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u)],
+];
+async function fetchGuideText(url){
+  // 四路競速：第一個抓到且比對得到裝備者勝出，其餘取消
+  const ctrls=BUILD_PROXIES.map(()=>new AbortController());
+  const attempts=BUILD_PROXIES.map(async([name,make],i)=>{
+    const timer=setTimeout(()=>ctrls[i].abort(),25000);
+    try{
+      let r; try{r=await fetch(make(url),{signal:ctrls[i].signal});}catch(e){throw new Error(name+' 連線失敗');}
+      if(!r.ok)throw new Error(name+' '+r.status);
+      const t=await r.text();
+      if(!t||t.length<400)throw new Error(name+' 內容太短');
+      if(/error code: 5\d\d|AuthenticationRequiredError|rate limited/i.test(t.slice(0,500)))throw new Error(name+' 代理錯誤');
+      const hits=matchBuildText(t);
+      if(!hits.length)throw new Error(name+' 抓到頁面但比對不到裝備（可能需 JS 渲染）');
+      return {name,text:t,hits};
+    }finally{clearTimeout(timer);}
+  });
+  try{
+    const win=await Promise.any(attempts);
+    ctrls.forEach(c=>{try{c.abort()}catch{}});
+    return win;
+  }catch(e){
+    const reasons=(e.errors||[]).map(x=>x.message).join('；');
+    throw new Error(reasons||'全部代理失敗');
+  }
+}
+function renderBuildResults(){
+  const box=$('#buildresults'); if(!box)return;
+  const alive=buildHits.filter(h=>!h.removed);
+  if(!alive.length){box.innerHTML=buildHits.length?'<p class="note">已全部移除。</p>':'';return;}
+  const equip=alive.filter(h=>h.items[0].category.startsWith('傳奇'));
+  const other=alive.filter(h=>!h.items[0].category.startsWith('傳奇'));
+  const row=(h,gi)=>{
+    const it=h.items[h.sel],liq=liquidity(it);
+    const ver=h.items.length>1?`<select data-buildver="${gi}" aria-label="選擇版本">${h.items.map((v,vi)=>`<option value="${vi}" ${vi===h.sel?'selected':''}>${esc(verLabel(v)||v.baseType||v.variant||'版本'+(vi+1))} ${priceText(v.priceDivine,'D')}</option>`).join('')}</select>`:'';
+    return `<div class="buildrow" data-buildrow="${gi}">${it.icon?`<img class="${verLabel(it)?'rf':''}" loading="lazy" src="${it.icon}" alt="" onerror="this.outerHTML='<div class=ph>?</div>'">`:'<div class="ph">?</div>'}
+    <div class="nm"><div>${esc(nameLabel(it))} <span class="note">出現 ${h.count} 次</span></div>
+    <div class="note">${esc(it.name)} · ${esc(it.category)} · ${liq.t}${liq.warn?' <span class="liqtag">價格僅供參考</span>':''}</div>${ver}</div>
+    <div class="pr"><b style="color:var(--accent)">${priceText(it.priceDivine,'D')}</b><div class="note">${priceText(it.priceDivine,'C')} · ${priceText(it.priceDivine,'E')}</div></div>
+    <button type="button" class="rm" data-buildrm="${gi}" aria-label="移除誤判">✕</button></div>`;
+  };
+  const tot=equip.reduce((a,h)=>a+(h.items[h.sel].priceDivine||0),0);
+  box.innerHTML=
+    (equip.length?`<h4 style="margin:12px 0 4px">裝備 ${equip.length} 件</h4>`+equip.map(h=>row(h,buildHits.indexOf(h))).join('')
+      +`<div class="total">裝備總造價 ${priceText(tot,'D')}（約 ${priceText(tot,'C')}／${priceText(tot,'E')}，每件以 1 件計）</div>
+        <button type="button" class="copy" id="buildaddall" style="font-weight:700">全部裝備加入購物車</button>`:'')
+    +(other.length?`<h4 style="margin:14px 0 4px">其他提及（通貨／材料等）${other.length} 件</h4>`+other.map(h=>row(h,buildHits.indexOf(h))).join(''):'')
+    +'<p class="note">點任一列看詳情；判錯的按 ✕ 移除；雙持等需要 2 件的請到購物車改數量。</p>';
+  box.querySelectorAll('[data-buildrow]').forEach(r=>r.onclick=e=>{
+    if(e.target.closest('select,button'))return;
+    const h=buildHits[+r.dataset.buildrow]; if(h)openModal(h.items[h.sel]);});
+  box.querySelectorAll('[data-buildver]').forEach(sel=>sel.onchange=()=>{buildHits[+sel.dataset.buildver].sel=+sel.value;renderBuildResults();});
+  box.querySelectorAll('[data-buildrm]').forEach(b=>b.onclick=()=>{buildHits[+b.dataset.buildrm].removed=true;renderBuildResults();});
+  const add=$('#buildaddall');
+  if(add)add.onclick=()=>{equip.forEach(h=>{const k=itemKey(h.items[h.sel]);cart[k]=(cart[k]||0)+1;});saveCart();
+    add.textContent='已加入購物車 ✓（往下捲看購物車）';};
+}
+async function runBuildUrl(){
+  const url=$('#buildurl').value.trim(),st=$('#buildstatus');
+  if(!DATA){st.textContent='價格資料還在載入，稍等一下再試。';return;}
+  if(!/^https?:\/\//i.test(url)){st.textContent='請貼上完整網址（https:// 開頭）。';return;}
+  st.textContent='抓取並判別中…（經公開代理，可能要十幾秒）';
+  $('#buildgo').disabled=true;
+  try{
+    const {name,hits}=await fetchGuideText(url);
+    buildHits=hits; renderBuildResults();
+    st.textContent=`判別完成（來源：${name}）：找到 ${hits.length} 件提及物品。`;
+  }catch(e){
+    buildHits=[]; renderBuildResults();
+    st.innerHTML='抓不到這個網址（'+esc(e.message)+'）。<br>請展開下方「改貼攻略文字」，把裝備段落貼上來一樣能判別。';
+    $('#buildpaste').open=true;
+  }finally{$('#buildgo').disabled=false;}
+}
+$('#buildgo').onclick=runBuildUrl;
+$('#buildurl').addEventListener('keydown',e=>{if(e.key==='Enter')runBuildUrl();});
+$('#buildtextgo').onclick=()=>{
+  const t=$('#buildtext').value.trim(),st=$('#buildstatus');
+  if(!DATA){st.textContent='價格資料還在載入，稍等一下再試。';return;}
+  if(t.length<10){st.textContent='請先貼上攻略文字。';return;}
+  buildHits=matchBuildText(t); renderBuildResults();
+  st.textContent=buildHits.length?`判別完成：找到 ${buildHits.length} 件提及物品。`:'這段文字裡比對不到裝備名稱，確認有貼到裝備段落。';
+};
+window.__buildFilter={matchBuildText,fetchGuideText,renderBuildResults,get hits(){return buildHits}};
 // Regex 產生器（詞綴片段依 DevilCat 1.0 探險正則查證：效用/變動詞/物品稀有度/傳奇/日誌/符文詞；數值模式同其地圖正則）
 const RX=[['效用','效用'],['額外變動詞綴','變動詞'],['物品稀有度','物品稀有度'],['怪物效能','怪物效能'],['換界石掉落','換界石掉落'],['傳奇','傳奇'],['探險日誌','日誌'],['符文詞綴','符文詞']];
 $('#rxchecks').innerHTML=RX.map(([label,frag])=>`<label><input type="checkbox" data-rx="${frag}"> ${label}</label>`).join('');
@@ -563,7 +720,7 @@ function renderRumours(){
 $('#rq').oninput=renderRumours;
 document.querySelectorAll('#rchips button').forEach(b=>b.onclick=()=>{rcat=b.dataset.c;document.querySelectorAll('#rchips button').forEach(x=>x.classList.toggle('on',x===b));renderRumours();});
 renderRumours();
-document.querySelectorAll('.copy').forEach(b=>b.onclick=async()=>{
+document.querySelectorAll('.copy[data-copy]').forEach(b=>b.onclick=async()=>{
   const text=document.getElementById(b.dataset.copy).textContent;
   try{ await navigator.clipboard.writeText(text); b.textContent='已複製'; }
   catch{ const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select();
