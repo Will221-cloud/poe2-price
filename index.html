@@ -173,7 +173,7 @@ td:first-child,th:first-child{width:28px;text-align:center}
 </section>
 <section id="page-tools" hidden>
 <div class="toolbox"><h3>🧭 流派裝備過濾</h3>
-<p class="note">貼上流派攻略網址（Mobalytics、巴哈、Maxroll、poe2db、YouTube 等），網站會抓取該頁文字、比對裝備名稱，列出價格與總造價。抓取會經過第三方公開代理（r.jina.ai／allorigins／codetabs）轉送，只讀取公開頁面文字、不執行外部腳本；請勿貼含私人資訊的網址。</p>
+<p class="note">貼上流派攻略網址（Mobalytics、巴哈、Maxroll、poe2db、YouTube 等），網站會抓取該頁文字、比對裝備名稱，列出價格與總造價。抓取會經過第三方公開代理（r.jina.ai／allorigins／codetabs／cors.eu.org 等）轉送，巴哈網址會自動改抓手機版，只讀取公開頁面文字、不執行外部腳本；請勿貼含私人資訊的網址。</p>
 <input id="buildurl" type="url" inputmode="url" placeholder="貼上攻略網址，例：https://mobalytics.gg/poe-2/builds/…" aria-label="攻略網址">
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="copy" id="buildgo" style="font-weight:700">判別裝備</button></div>
 <div class="note" id="buildstatus" style="margin-top:8px"></div>
@@ -203,8 +203,8 @@ td:first-child,th:first-child{width:28px;text-align:center}
 const $=s=>document.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 // 更新公告：改版時只改這裡（version 改新值，公告就會再跳出來給所有人看一次）
-const CHANGELOG={version:'2026-12-25e',title:'✨ 12/25 更新（第五彈）',items:[
-  '流派裝備過濾：工具分頁貼上攻略網址（Mobalytics、巴哈、Maxroll 等），自動判別該流派提到的裝備、列價格與總造價，可一鍵全部加入購物車；抓不到時可改貼攻略文字',
+const CHANGELOG={version:'2026-12-25f',title:'✨ 12/25 更新（第六彈）',items:[
+  '修復巴哈攻略判別：巴哈網址自動改抓手機版、增加代理備援與文章區塊擷取，並加入台服譯名／俗稱別名對照（實用主義、夜幕頭、包圍頭、五芒星盾等）',
 ]};
 function renderChangelog(){
   const box=$('#changelog');
@@ -485,27 +485,48 @@ $('#cartclear').onclick=()=>{cart={};saveCart();};
 
 // 流派裝備過濾：貼攻略網址 → 經公開代理抓公開頁面文字 → 比對物品中英文名（長名優先、佔位避免短名誤中）
 let buildHits=[]; // [{items:[同名版本...],count,sel:選中版本index,removed}]
-function normText(t){return String(t||'').replace(/[’‘]/g,"'").replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#0?39;|&apos;/g,"'").toLowerCase();}
+// 台服譯名／玩家俗稱別名 → 英文名（巴哈攻略常用寫法，逐項查證：實用主義/夜幕頭/賽塔的長鋒出自巴哈攻略且詞綴對得上、包圍頭/五芒星盾為社群俗稱）
+const BUILD_ALIASES={'實用主義':'Pragmatism','夜幕頭':'Veil of the Night','賽塔的長鋒':"Saitha's Spear",'塔賽的長鋒':"Saitha's Spear",'寡婦弓':'Widowhail','包圍頭':'Constricting Command','五芒星盾':"Chernobog's Pillar",'雙刑具':"Brutus' Lead Sprinkler",'布魯特斯刑具':"Brutus' Lead Sprinkler",'鏡子':'Mirror of Kalandra','卡蘭德鏡':'Mirror of Kalandra','史瓦林盾':'Svalinn','主宰':'The Master\'s Reach'};
+function normText(t){
+  let x=String(t||'').replace(/[’‘]/g,"'").replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#0?39;|&apos;/g,"'")
+    .replace(/&#(\d+);/g,(m,n)=>String.fromCodePoint(+n)).replace(/&#x([0-9a-f]+);/gi,(m,n)=>String.fromCodePoint(parseInt(n,16)));
+  x=x.replace(/[！-～]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/　/g,' '); // 全形轉半形
+  x=x.replace(/\*\*|__/g,''); // markdown 粗體標記，避免切斷裝備名
+  x=x.replace(/([\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])/g,'$1'); // 中文字間空白（排版/換行造成）移除
+  return x.toLowerCase();
+}
 function htmlToText(raw){
   let t=String(raw||'');
+  // allorigins /get 回 JSON {contents:"<html>…"}，先解包
+  if(t.trimStart().startsWith('{')){try{const j=JSON.parse(t);if(j&&typeof j.contents==='string')t=j.contents;}catch{}}
   if(/<\/?[a-z][\s\S]*>/i.test(t)){
     try{const doc=new DOMParser().parseFromString(t,'text/html');
+      const ld=[...doc.querySelectorAll('script[type="application/ld+json"]')].map(e=>e.textContent||'').join('\n');
+      const metas=[...doc.querySelectorAll('meta[content]')].map(e=>e.getAttribute('content')||'').join('\n');
       doc.querySelectorAll('script,style,noscript,svg').forEach(e=>e.remove());
-      const alts=[...doc.querySelectorAll('img[alt],a[title]')].map(e=>e.getAttribute('alt')||e.getAttribute('title')||'').join('\n');
-      const hrefs=[...doc.querySelectorAll('a[href]')].map(e=>decodeURIComponent(e.getAttribute('href')||'').replace(/[_-]/g,' ')).join('\n');
-      t=(doc.body?doc.body.textContent:'')+'\n'+alts+'\n'+hrefs;
+      const alts=[...doc.querySelectorAll('img[alt],a[title],[title]')].map(e=>e.getAttribute('alt')||e.getAttribute('title')||'').join('\n');
+      const hrefs=[...doc.querySelectorAll('a[href]')].map(e=>{try{return decodeURIComponent(e.getAttribute('href')||'')}catch{return e.getAttribute('href')||''}}).join('\n').replace(/[_-]/g,' ');
+      const imgs=[...doc.querySelectorAll('img[src]')].map(e=>{try{return decodeURIComponent(e.getAttribute('src')||'')}catch{return ''}}).join('\n').replace(/[_-]/g,' ');
+      t=(doc.body?doc.body.textContent:'')+'\n'+alts+'\n'+hrefs+'\n'+imgs+'\n'+metas+'\n'+ld;
     }catch{t=t.replace(/<[^>]+>/g,' ');}
   }
-  return t.slice(0,900000);
+  // markdown 圖片/連結：保留 alt 與連結文字，網址也留著（poe2db 連結含英文裝備名）
+  t=t.replace(/!\[([^\]]*)\]\(([^)]*)\)/g,' $1 $2 ').replace(/\[([^\]]*)\]\(([^)]*)\)/g,' $1 $2 ');
+  try{t=decodeURIComponent(t.replace(/\+/g,' '));}catch{}
+  return t.slice(0,1500000);
 }
 function matchBuildText(raw){
   const text=normText(htmlToText(raw));
-  // 建 pattern：中英文名；中文至少 2 字、英文至少 4 字，避免單字誤判
+  // 建 pattern：中英文名＋台服/俗稱別名；中文至少 2 字、英文至少 4 字，避免單字誤判
   const pats=[];
   DATA.items.forEach((it,idx)=>{
     if(it.zh&&it.zh.length>=2)pats.push({p:it.zh.toLowerCase(),idx,zh:1});
     if(it.name&&it.name.length>=4)pats.push({p:it.name.toLowerCase(),idx,zh:0});
   });
+  for(const [alias,en] of Object.entries(BUILD_ALIASES)){
+    const idx=DATA.items.findIndex(it=>it.name===en);
+    if(idx>=0)pats.push({p:alias.toLowerCase(),idx,zh:1});
+  }
   pats.sort((a,b)=>b.p.length-a.p.length); // 長名優先
   const claimed=[]; // 已被長名佔用的區間 [start,end)
   const overlaps=(a,b)=>claimed.some(([x,y])=>a<y&&b>x);
@@ -535,36 +556,67 @@ function matchBuildText(raw){
   }
   return [...hits.values()].sort((a,b)=>b.count-a.count||(b.items[0].priceDivine||0)-(a.items[0].priceDivine||0));
 }
-const BUILD_PROXIES=[
-  ['直連',u=>u],
-  ['r.jina.ai',u=>'https://r.jina.ai/'+u],
-  ['allorigins',u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u)],
-  ['codetabs',u=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u)],
-];
+// 巴哈桌面版常被代理擋/回空殼，自動產生手機版變體一起競速
+function guideUrlVariants(url){
+  const out=[url];
+  try{const u=new URL(url);
+    if(u.hostname==='forum.gamer.com.tw'){const m=new URL(url);m.hostname='m.gamer.com.tw';m.pathname='/forum'+u.pathname;out.push(m.href);}
+    else if(u.hostname==='m.gamer.com.tw'){const f=new URL(url);f.hostname='forum.gamer.com.tw';f.pathname=u.pathname.replace(/^\/forum/,'');out.push(f.href);}
+  }catch{}
+  return [...new Set(out)];
+}
+function buildProxyAttempts(url){
+  const [orig,mobile]=guideUrlVariants(url);
+  const isBaha=/gamer\.com\.tw/.test(url);
+  const enc=encodeURIComponent;
+  const wave1=[
+    ['r.jina.ai',u=>'https://r.jina.ai/'+u,orig],
+    ...(mobile?[['r.jina.ai（手機版）',u=>'https://r.jina.ai/'+u,mobile]]:[]),
+    ['allorigins',u=>'https://api.allorigins.win/raw?url='+enc(u),orig],
+    ['codetabs',u=>'https://api.codetabs.com/v1/proxy?quest='+enc(u),orig],
+    ['直連',u=>u,orig],
+  ];
+  const wave2=[
+    ...(isBaha?[['r.jina.ai（文章區塊）',u=>'https://r.jina.ai/'+u+'?targetSelector='+enc('.c-article__content'),orig],
+                ['r.jina.ai（手機版文章區塊）',u=>'https://r.jina.ai/'+u+'?targetSelector='+enc('.c-article__content,article,main'),mobile||orig]]:[]),
+    ['allorigins（JSON）',u=>'https://api.allorigins.win/get?url='+enc(u),mobile||orig],
+    ...(mobile?[['allorigins（手機版）',u=>'https://api.allorigins.win/raw?url='+enc(u),mobile],
+                ['codetabs（手機版）',u=>'https://api.codetabs.com/v1/proxy?quest='+enc(u),mobile]]:[]),
+    ['cors.eu.org',u=>'https://cors.eu.org/'+u,orig],
+    ['test.cors.workers.dev',u=>'https://test.cors.workers.dev/?'+u,orig],
+    ['r.jina.ai（HTML）',u=>'https://r.jina.ai/'+u+'?respondWith=html',orig],
+  ];
+  return [wave1,wave2];
+}
 async function fetchGuideText(url){
-  // 四路競速：第一個抓到且比對得到裝備者勝出，其餘取消
-  const ctrls=BUILD_PROXIES.map(()=>new AbortController());
-  const attempts=BUILD_PROXIES.map(async([name,make],i)=>{
-    const timer=setTimeout(()=>ctrls[i].abort(),25000);
+  // 兩波競速：第一波常用代理＋巴哈手機版，全失敗才跑第二波備援；第一個比對得到裝備者勝出
+  const reasons=[];
+  for(const wave of buildProxyAttempts(url)){
+    const ctrls=wave.map(()=>new AbortController());
+    const attempts=wave.map(async([name,make,target],i)=>{
+      const timer=setTimeout(()=>ctrls[i].abort(),25000);
+      try{
+        let r; try{r=await fetch(make(target),{signal:ctrls[i].signal});}catch(e){throw new Error(name+' 連線失敗');}
+        if(!r.ok)throw new Error(name+' '+r.status);
+        const t=await r.text();
+        if(!t||t.length<400)throw new Error(name+' 內容太短');
+        if(/error code: 5\d\d|AuthenticationRequiredError|rate limited/i.test(t.slice(0,500)))throw new Error(name+' 代理錯誤');
+        const hits=matchBuildText(t);
+        if(!hits.length){
+          if(/驗證碼|captcha|attention required|just a moment|請開啟.*javascript|enable javascript/i.test(t.slice(0,20000)))
+            throw new Error(name+' 抓到驗證/空殼頁');
+          throw new Error(name+' 抓到頁面但比對不到裝備（裝備可能在圖片裡或需 JS 渲染）');
+        }
+        return {name,text:t,hits};
+      }finally{clearTimeout(timer);}
+    });
     try{
-      let r; try{r=await fetch(make(url),{signal:ctrls[i].signal});}catch(e){throw new Error(name+' 連線失敗');}
-      if(!r.ok)throw new Error(name+' '+r.status);
-      const t=await r.text();
-      if(!t||t.length<400)throw new Error(name+' 內容太短');
-      if(/error code: 5\d\d|AuthenticationRequiredError|rate limited/i.test(t.slice(0,500)))throw new Error(name+' 代理錯誤');
-      const hits=matchBuildText(t);
-      if(!hits.length)throw new Error(name+' 抓到頁面但比對不到裝備（可能需 JS 渲染）');
-      return {name,text:t,hits};
-    }finally{clearTimeout(timer);}
-  });
-  try{
-    const win=await Promise.any(attempts);
-    ctrls.forEach(c=>{try{c.abort()}catch{}});
-    return win;
-  }catch(e){
-    const reasons=(e.errors||[]).map(x=>x.message).join('；');
-    throw new Error(reasons||'全部代理失敗');
+      const win=await Promise.any(attempts);
+      ctrls.forEach(c=>{try{c.abort()}catch{}});
+      return win;
+    }catch(e){reasons.push(...(e.errors||[]).map(x=>x.message));}
   }
+  throw new Error(reasons.join('；')||'全部代理失敗');
 }
 function renderBuildResults(){
   const box=$('#buildresults'); if(!box)return;
