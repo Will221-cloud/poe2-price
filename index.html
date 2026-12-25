@@ -41,6 +41,23 @@ code{background:#0a0f18;padding:2px 6px;border-radius:6px;font-size:13px;word-br
 .copy{padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--accent);font-size:14px}
 .note{font-size:13px;color:var(--muted);line-height:1.7}
 a{color:var(--accent)}
+
+@media(min-width:900px){
+ header{padding:14px 24px 0}
+ h1{font-size:20px;max-width:1180px;margin:0 auto 10px}
+ .tabs{max-width:1180px;margin:0 auto}
+ .tabs button{flex:none;padding:11px 36px}
+ main{max-width:1180px;padding:18px 24px}
+ #list{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;align-items:start}
+ .row{margin-bottom:0}
+ .detail{grid-column:1/-1}
+ .cats{flex-wrap:wrap;overflow:visible}
+ table{font-size:15px}
+}
+@media(min-width:600px) and (max-width:899px){
+ #list{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;align-items:start}
+ .row{margin-bottom:0}.detail{grid-column:1/-1}
+}
 </style>
 </head>
 <body>
@@ -104,11 +121,11 @@ function render(){
     const key=it.name+'|'+it.category+'|'+(it.variant||'')+'|'+i, liq=liquidity(it);
     const ch=it.change7d==null?'':`<span class="${it.change7d>=0?'up':'down'}">${it.change7d>=0?'▲':'▼'} ${Math.abs(it.change7d).toFixed(1)}%</span>`;
     let html=`<div class="row" data-key="${key}">${it.icon?`<img loading="lazy" src="${it.icon}" alt="" onerror="this.outerHTML='<div class=ph>?</div>'">`:'<div class="ph">?</div>'}
-    <div class="nm"><div class="zh">${it.zh||it.name}</div><div class="en">${it.name}${it.variant?' · '+it.variant:''}${it.baseType&&it.baseType!==it.name?' · '+it.baseType:''}</div></div>
+    <div class="nm"><div class="zh">${it.zh||it.name}</div><div class="en">${it.name}${it.variant?' · '+({Normal:'普通',Magic:'魔法',Rare:'稀有'}[it.variant]||it.variant):''}${it.baseType&&it.baseType!==it.name?' · '+it.baseType:''}</div></div>
     <div class="pr"><div class="main">${priceText(it.priceDivine,unit)}</div><div class="sub">${['D','C','E'].filter(u=>u!==unit).map(u=>priceText(it.priceDivine,u)).join(' · ')}</div></div></div>`;
     if(openKey===key){
       html+=`<div class="detail">${it.icon?`<img src="${it.icon}" alt="">`:''}<div class="lines">
-      名稱：${it.zh||it.name}（${it.name}）${it.baseType?'<br>底材：'+it.baseType:''}<br>分類：${it.category}${it.variant?' · '+it.variant:''}${it.corrupted?' · 已汙染':''}<br>
+      名稱：${it.zh||it.name}（${it.name}）${it.baseType?'<br>底材：'+it.baseType:''}<br>分類：${it.category}${it.variant?' · '+({Normal:'普通',Magic:'魔法',Rare:'稀有'}[it.variant]||it.variant):''}${it.corrupted?' · 已汙染':''}<br>
       價格：${['D','C','E'].map(u=>priceText(it.priceDivine,u)).join(' ／ ')}<br>
       7 日漲跌：${ch||'—'}<br>流動性：<span class="${liq.warn?'warn':''}">${liq.t}${liq.warn?'（低，價格不穩）':''}</span>
       ${it.unique?'<br><span class="warn">傳奇為全 roll 中位參考價，特定 roll／洞數／汙染價格請看市集篩選。</span>':''}
