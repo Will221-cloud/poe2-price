@@ -6,10 +6,10 @@ import { fileURLToPath } from 'node:url';
 
 const LEAGUE = 'Conquerors of Wraeclast';
 const UA = 'poe2-price-site (personal fan tool; hourly fetch)';
-const EXCHANGE_TYPES = ['Currency','Ritual','Runes','Essences','SoulCores','Idols','Fragments','Expedition','Delirium','Breach','Verisium','Abyss','UncutGems','LineageSupportGems'];
-const UNIQUE_TYPES = ['UniqueWeapons','UniqueArmours','UniqueAccessories','UniqueFlasks','UniqueJewels','UniqueCharms'];
+const EXCHANGE_TYPES = ['Currency','Ritual','Runes','Essences','SoulCores','Idols','Fragments','Expedition','Delirium','Breach','Verisium','Abyss','UncutGems','LineageSupportGems','Forgemarks'];
+const UNIQUE_TYPES = ['UniqueWeapons','UniqueArmours','UniqueAccessories','UniqueFlasks','UniqueJewels','UniqueCharms','UniqueSanctumRelics','UniqueTablets','PrecursorTablets'];
 // poe2db.tw 國際服繁中頁面（譯名來源；禁用台服譯名）
-const ZH_PAGES = ['Currency_Exchange','Currency','Tablet','Rune','Essence','Omen','Soul_Core','Idol','Fragment','Unique_item','Breach','Delirium','Expedition','Abyss','Verisium','Lineage_Support','Support_Gem','Skill_Gem'];
+const ZH_PAGES = ['Forgemark','Relic','Currency_Exchange','Currency','Tablet','Rune','Essence','Omen','Soul_Core','Idol','Fragment','Unique_item','Breach','Delirium','Expedition','Abyss','Verisium','Lineage_Support','Support_Gem','Skill_Gem'];
 
 async function getJson(url) {
   const r = await fetch(url, { headers: { 'User-Agent': UA } });
@@ -49,6 +49,7 @@ const zh = (en) => {
   return null;
 };
 
+const CATEGORY_ZH = {Currency:'通貨',Fragments:'碎片',Abyss:'深淵',UncutGems:'未切割寶石',LineageSupportGems:'族裔輔助寶石',Essences:'精髓',SoulCores:'靈魂核心',Idols:'魔偶',Runes:'符文',Ritual:'儀式',Expedition:'探險',Delirium:'譫妄',Breach:'裂痕',Verisium:'維里西姆',Forgemarks:'鍛痕與血痕',UniqueWeapons:'傳奇武器',UniqueArmours:'傳奇防具',UniqueAccessories:'傳奇飾品',UniqueFlasks:'傳奇藥劑',UniqueCharms:'傳奇護符',UniqueJewels:'傳奇珠寶',UniqueSanctumRelics:'傳奇聖物',UniqueTablets:'傳奇碑牌',PrecursorTablets:'先行者碑牌'};
 const items = [];
 let rates = null;
 
@@ -60,7 +61,7 @@ for (const type of EXCHANGE_TYPES) {
   for (const l of d.lines || []) {
     const it = meta.get(l.id); if (!it) continue;
     items.push({
-      name: it.name, zh: zh(it.name), category: type, icon: it.image || null,
+      name: it.name, zh: zh(it.name), category: CATEGORY_ZH[type]||type, icon: it.image || null,
       priceDivine: l.primaryValue, volumeDivine: l.volumePrimaryValue ?? null,
       listingCount: null, change7d: l.sparkline?.totalChange ?? null, unique: false,
     });
@@ -73,10 +74,10 @@ for (const type of UNIQUE_TYPES) {
   const d = await getJson(`https://poe.ninja/poe2/api/economy/stash/current/item/overview?league=${encodeURIComponent(LEAGUE)}&type=${type}`);
   for (const l of d.lines || []) {
     items.push({
-      name: l.name, zh: zh(l.name), baseType: l.baseType || null, category: l.category || type,
+      name: l.name, zh: zh(l.name), baseType: l.baseType || null, variant: l.variant || null, category: CATEGORY_ZH[type]||type,
       icon: l.icon || null, priceDivine: l.primaryValue, volumeDivine: null,
       listingCount: l.listingCount ?? null, change7d: l.sparkLine?.totalChange ?? null,
-      unique: true, corrupted: !!l.corrupted,
+      unique: type.startsWith('Unique'), corrupted: !!l.corrupted,
     });
   }
   console.log(type, d.lines?.length ?? 0);

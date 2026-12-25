@@ -28,6 +28,9 @@ input[type=search]{width:100%;padding:12px;font-size:16px;border-radius:10px;bor
 .detail .lines{text-align:left;font-size:14px;line-height:1.9;margin-top:8px}
 .up{color:var(--up)}.down{color:var(--down)}.warn{color:#ffb84d}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.cats{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;margin:4px 0;-webkit-overflow-scrolling:touch}
+.cats button{flex:none;padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted);font-size:14px}
+.cats button.on{color:#111;background:var(--accent);font-weight:700;border-color:var(--accent)}
 .chips button{padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted);font-size:14px}
 .chips button.on{color:#111;background:var(--accent);font-weight:700}
 table{width:100%;border-collapse:collapse;font-size:14px}
@@ -54,6 +57,7 @@ a{color:var(--accent)}
 <div class="unit" id="unit">
 <button data-u="D">D 神聖石</button><button data-u="C">C 混沌石</button><button data-u="E">E 崇高石</button>
 </div>
+<div class="cats" id="cats"></div>
 <div class="meta" id="meta">載入價格資料中…</div>
 <div id="list"></div>
 </section>
@@ -76,12 +80,12 @@ a{color:var(--accent)}
 </main>
 <script>
 const $=s=>document.querySelector(s);
-let DATA=null, unit=localStorage.getItem('unit')||'D', openKey=null;
+let DATA=null, cat='all', unit=localStorage.getItem('unit')||'D', openKey=null;
 const fmt=(v,d=3)=>v==null?'—':(v>=100?v.toFixed(0):v>=10?v.toFixed(1):v>=1?v.toFixed(2):v.toFixed(d));
 function conv(div,u){ if(div==null)return null; if(u==='D')return div; if(u==='C')return div*DATA.rates.chaos; return div*DATA.rates.exalted; }
 function priceText(div,u){ return fmt(conv(div,u))+' '+u; }
 function liquidity(it){
-  if(it.unique){ const n=it.listingCount; return {t:'上架 '+(n??'—')+' 件', warn:n!=null&&n<10}; }
+  if(it.listingCount!=null){ const n=it.listingCount; return {t:'上架 '+(n??'—')+' 件', warn:n!=null&&n<10}; }
   const v=it.volumeDivine; return {t:'成交量約 '+fmt(v,1)+' D', warn:v!=null&&v<5};
 }
 function render(){
@@ -89,19 +93,22 @@ function render(){
   document.querySelectorAll('#unit button').forEach(b=>b.classList.toggle('on',b.dataset.u===unit));
   const age=Math.max(0,Math.round((Date.now()-new Date(DATA.fetchedAt))/60000));
   $('#meta').innerHTML=`聯盟：${DATA.league}｜資料時間：${new Date(DATA.fetchedAt).toLocaleString('zh-TW')}（約 ${age} 分鐘前，每小時更新）<br>匯率：1 D = ${fmt(DATA.rates.chaos,2)} C = ${fmt(DATA.rates.exalted,0)} E｜來源：poe.ninja（整理官方每小時交易所成交摘要），傳奇為全 roll 中位參考價`;
+  const cats=['all',...new Set(DATA.items.map(i=>i.category))];
+  $('#cats').innerHTML=cats.map(c=>`<button data-c="${c}" class="${cat===c?'on':''}">${c==='all'?'全部':c} ${c==='all'?DATA.items.length:DATA.items.filter(i=>i.category===c).length}</button>`).join('');
+  document.querySelectorAll('#cats button').forEach(b=>b.onclick=()=>{cat=b.dataset.c;openKey=null;render();});
   const q=$('#q').value.trim().toLowerCase();
-  let rows=DATA.items.filter(it=>!q||(it.zh&&it.zh.includes(q))||it.name.toLowerCase().includes(q));
+  let rows=DATA.items.filter(it=>(cat==='all'||it.category===cat)&&(!q||(it.zh&&it.zh.includes(q))||it.name.toLowerCase().includes(q)));
   rows.sort((a,b)=>(b.priceDivine??0)-(a.priceDivine??0));
   rows=rows.slice(0,100);
   $('#list').innerHTML=rows.map((it,i)=>{
-    const key=it.name+'|'+it.category+'|'+i, liq=liquidity(it);
+    const key=it.name+'|'+it.category+'|'+(it.variant||'')+'|'+i, liq=liquidity(it);
     const ch=it.change7d==null?'':`<span class="${it.change7d>=0?'up':'down'}">${it.change7d>=0?'▲':'▼'} ${Math.abs(it.change7d).toFixed(1)}%</span>`;
     let html=`<div class="row" data-key="${key}">${it.icon?`<img loading="lazy" src="${it.icon}" alt="" onerror="this.outerHTML='<div class=ph>?</div>'">`:'<div class="ph">?</div>'}
-    <div class="nm"><div class="zh">${it.zh||it.name}</div><div class="en">${it.name}${it.baseType?' · '+it.baseType:''}</div></div>
+    <div class="nm"><div class="zh">${it.zh||it.name}</div><div class="en">${it.name}${it.variant?' · '+it.variant:''}${it.baseType&&it.baseType!==it.name?' · '+it.baseType:''}</div></div>
     <div class="pr"><div class="main">${priceText(it.priceDivine,unit)}</div><div class="sub">${['D','C','E'].filter(u=>u!==unit).map(u=>priceText(it.priceDivine,u)).join(' · ')}</div></div></div>`;
     if(openKey===key){
       html+=`<div class="detail">${it.icon?`<img src="${it.icon}" alt="">`:''}<div class="lines">
-      名稱：${it.zh||it.name}（${it.name}）${it.baseType?'<br>底材：'+it.baseType:''}<br>分類：${it.category}${it.corrupted?' · 已汙染':''}<br>
+      名稱：${it.zh||it.name}（${it.name}）${it.baseType?'<br>底材：'+it.baseType:''}<br>分類：${it.category}${it.variant?' · '+it.variant:''}${it.corrupted?' · 已汙染':''}<br>
       價格：${['D','C','E'].map(u=>priceText(it.priceDivine,u)).join(' ／ ')}<br>
       7 日漲跌：${ch||'—'}<br>流動性：<span class="${liq.warn?'warn':''}">${liq.t}${liq.warn?'（低，價格不穩）':''}</span>
       ${it.unique?'<br><span class="warn">傳奇為全 roll 中位參考價，特定 roll／洞數／汙染價格請看市集篩選。</span>':''}
