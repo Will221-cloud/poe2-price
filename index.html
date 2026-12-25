@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>POE2 價格查詢＋炸墳流言表</title>
+<style>
+:root{--bg:#0d1420;--card:#16202f;--line:#26354a;--text:#e8eef6;--muted:#93a5bb;--accent:#e8b64c;--up:#ff6b5e;--down:#4ecb71}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif}
+header{position:sticky;top:0;background:var(--bg);z-index:10;padding:10px 12px 0;border-bottom:1px solid var(--line)}
+h1{font-size:17px;margin:0 0 8px}
+.tabs{display:flex;gap:8px}
+.tabs button{flex:1;padding:11px;font-size:16px;border:1px solid var(--line);border-bottom:none;border-radius:10px 10px 0 0;background:var(--card);color:var(--muted)}
+.tabs button.on{color:var(--accent);font-weight:700}
+main{padding:12px;max-width:760px;margin:0 auto}
+input[type=search]{width:100%;padding:12px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+.unit{display:flex;gap:8px;margin:10px 0}
+.unit button{flex:1;padding:10px;font-size:15px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--muted)}
+.unit button.on{color:#111;background:var(--accent);font-weight:700;border-color:var(--accent)}
+.meta{color:var(--muted);font-size:13px;margin:6px 0 10px;line-height:1.6}
+.row{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 11px;margin-bottom:8px;cursor:pointer}
+.row img{width:40px;height:40px;object-fit:contain;flex:none}
+.ph{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--muted);border:1px dashed var(--line);border-radius:8px}
+.row .nm{flex:1;min-width:0}.row .zh{font-size:16px}.row .en{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .pr{text-align:right}.row .main{font-size:17px;font-weight:700;color:var(--accent)}.row .sub{color:var(--muted);font-size:12px}
+.detail{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:-2px 0 10px;text-align:center}
+.detail img{max-width:120px;max-height:120px;object-fit:contain}
+.detail .lines{text-align:left;font-size:14px;line-height:1.9;margin-top:8px}
+.up{color:var(--up)}.down{color:var(--down)}.warn{color:#ffb84d}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.chips button{padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted);font-size:14px}
+.chips button.on{color:#111;background:var(--accent);font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{border-bottom:1px solid var(--line);padding:9px 6px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600}
+.star{color:var(--accent)}
+code{background:#0a0f18;padding:2px 6px;border-radius:6px;font-size:13px;word-break:break-all}
+.copy{padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--accent);font-size:14px}
+.note{font-size:13px;color:var(--muted);line-height:1.7}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+<h1>POE2 價格查詢＋炸墳流言表</h1>
+<div class="tabs">
+<button id="tab-price" class="on">價格查詢</button>
+<button id="tab-rumour">炸墳流言表</button>
+</div>
+</header>
+<main>
+<section id="page-price">
+<input type="search" id="q" placeholder="輸入中文或英文名稱，例：史瓦林 / Svalinn">
+<div class="unit" id="unit">
+<button data-u="D">D 神聖石</button><button data-u="C">C 混沌石</button><button data-u="E">E 崇高石</button>
+</div>
+<div class="meta" id="meta">載入價格資料中…</div>
+<div id="list"></div>
+</section>
+
+<section id="page-rumour" hidden>
+<input type="search" id="rq" placeholder="搜尋傳言、島嶼或關鍵字，例：保險箱">
+<div class="chips" id="rchips">
+<button data-c="all" class="on">全部 20</button><button data-c="dig">炸墳 11</button><button data-c="boss">王戰 4</button><button data-c="legend">傳奇島 5</button>
+</div>
+<div class="meta">⭐ 為 DevilCat 攻略特別推薦。1.0 版：共 20 條傳言、每條對應固定島嶼；阿德爾的傳奇在 1.0 不存在，舊版「等五條炸墳傳言再用阿德爾」打法不適用。</div>
+<table><thead><tr><th></th><th>傳言</th><th>島嶼</th><th>簡介</th></tr></thead><tbody id="rtbody"></tbody></table>
+<h3>碑牌怎麼放</h3>
+<p class="note">炸墳島和王戰島只能放照耀碑牌。優先順序：額外變動詞綴（王戰不用）＞ 效用 ＞ 換界石數量 ＞ 其他。放越多某機制的碑牌，該機制越不會掉碑牌；放照耀碑牌必出其他隨機機制。注意「額外召喚法陣」會讓探險王無法開啟。</p>
+<p class="note">探險碑牌正則（1.0）：<br><code id="regex1">"效用|變動詞|奇額|外盜|個維|日誌|符文詞|符文怪物會"</code>
+<button class="copy" data-copy="regex1">複製</button></p>
+<p class="note">照耀碑牌倉庫正則：<br><code id="regex2">"效用|變動|奇額|外盜|個召|換界|物品稀有度|傳奇"</code>
+<button class="copy" data-copy="regex2">複製</button></p>
+<p class="note">來源：<a href="https://devilcatpoe.com/leagues/expedition-0-5-5">DevilCat 探險全攻略</a>（0.5.5 版，碑牌正則已更新至 1.0）、<a href="https://poe2db.tw/tw/Island_Rumours">poe2db.tw 島嶼傳言</a>。瘋狂酋長一條為 1.0 補上（DevilCat 表未收）。</p>
+</section>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+let DATA=null, unit=localStorage.getItem('unit')||'D', openKey=null;
+const fmt=(v,d=3)=>v==null?'—':(v>=100?v.toFixed(0):v>=10?v.toFixed(1):v>=1?v.toFixed(2):v.toFixed(d));
+function conv(div,u){ if(div==null)return null; if(u==='D')return div; if(u==='C')return div*DATA.rates.chaos; return div*DATA.rates.exalted; }
+function priceText(div,u){ return fmt(conv(div,u))+' '+u; }
+function liquidity(it){
+  if(it.unique){ const n=it.listingCount; return {t:'上架 '+(n??'—')+' 件', warn:n!=null&&n<10}; }
+  const v=it.volumeDivine; return {t:'成交量約 '+fmt(v,1)+' D', warn:v!=null&&v<5};
+}
+function render(){
+  if(!DATA)return;
+  document.querySelectorAll('#unit button').forEach(b=>b.classList.toggle('on',b.dataset.u===unit));
+  const age=Math.max(0,Math.round((Date.now()-new Date(DATA.fetchedAt))/60000));
+  $('#meta').innerHTML=`聯盟：${DATA.league}｜資料時間：${new Date(DATA.fetchedAt).toLocaleString('zh-TW')}（約 ${age} 分鐘前，每小時更新）<br>匯率：1 D = ${fmt(DATA.rates.chaos,2)} C = ${fmt(DATA.rates.exalted,0)} E｜來源：poe.ninja（整理官方每小時交易所成交摘要），傳奇為全 roll 中位參考價`;
+  const q=$('#q').value.trim().toLowerCase();
+  let rows=DATA.items.filter(it=>!q||(it.zh&&it.zh.includes(q))||it.name.toLowerCase().includes(q));
+  rows.sort((a,b)=>(b.priceDivine??0)-(a.priceDivine??0));
+  rows=rows.slice(0,100);
+  $('#list').innerHTML=rows.map((it,i)=>{
+    const key=it.name+'|'+it.category+'|'+i, liq=liquidity(it);
+    const ch=it.change7d==null?'':`<span class="${it.change7d>=0?'up':'down'}">${it.change7d>=0?'▲':'▼'} ${Math.abs(it.change7d).toFixed(1)}%</span>`;
+    let html=`<div class="row" data-key="${key}">${it.icon?`<img loading="lazy" src="${it.icon}" alt="" onerror="this.outerHTML='<div class=ph>?</div>'">`:'<div class="ph">?</div>'}
+    <div class="nm"><div class="zh">${it.zh||it.name}</div><div class="en">${it.name}${it.baseType?' · '+it.baseType:''}</div></div>
+    <div class="pr"><div class="main">${priceText(it.priceDivine,unit)}</div><div class="sub">${['D','C','E'].filter(u=>u!==unit).map(u=>priceText(it.priceDivine,u)).join(' · ')}</div></div></div>`;
+    if(openKey===key){
+      html+=`<div class="detail">${it.icon?`<img src="${it.icon}" alt="">`:''}<div class="lines">
+      名稱：${it.zh||it.name}（${it.name}）${it.baseType?'<br>底材：'+it.baseType:''}<br>分類：${it.category}${it.corrupted?' · 已汙染':''}<br>
+      價格：${['D','C','E'].map(u=>priceText(it.priceDivine,u)).join(' ／ ')}<br>
+      7 日漲跌：${ch||'—'}<br>流動性：<span class="${liq.warn?'warn':''}">${liq.t}${liq.warn?'（低，價格不穩）':''}</span>
+      ${it.unique?'<br><span class="warn">傳奇為全 roll 中位參考價，特定 roll／洞數／汙染價格請看市集篩選。</span>':''}
+      </div></div>`;
+    }
+    return html;
+  }).join('')||'<p class="note">查無此名稱，換個關鍵字試試。</p>';
+  document.querySelectorAll('.row').forEach(r=>r.onclick=()=>{openKey=openKey===r.dataset.key?null:r.dataset.key;render();});
+}
+$('#q').oninput=()=>{openKey=null;render();};
+document.querySelectorAll('#unit button').forEach(b=>b.onclick=()=>{unit=b.dataset.u;localStorage.setItem('unit',unit);render();});
+fetch('data/prices.json').then(r=>r.json()).then(d=>{DATA=d;render();}).catch(()=>{$('#meta').textContent='價格資料載入失敗，請稍後重新整理。';});
+
+// 分頁切換
+function tab(which){
+  $('#page-price').hidden=which!=='price'; $('#page-rumour').hidden=which!=='rumour';
+  $('#tab-price').classList.toggle('on',which==='price'); $('#tab-rumour').classList.toggle('on',which==='rumour');
+}
+$('#tab-price').onclick=()=>tab('price'); $('#tab-rumour').onclick=()=>tab('rumour');
+
+// 流言表（DevilCat 攻略評級 ⭐；瘋狂酋長為 1.0 補上）
+const RUMOURS=[
+ // 炸墳 11
+ {c:'dig',star:1,r:'未知的遺跡……',i:'廢棄挖掘場',n:'三座先行者峰塔全炸可免費開新區域（等於一次探險日誌，可套傳奇）；廢墟與鷹架產照耀碑牌，建議認真炸廢墟、不強求三塔'},
+ {c:'dig',star:1,r:'冷如寒冰……',i:'寒風峭壁',n:'王戰和遺跡 BUFF 最多，最佳地圖之一'},
+ {c:'dig',r:'沒東西可喝……',i:'靜滯盆地',n:''},
+ {c:'dig',r:'至少很乾燥……',i:'滑塌溪谷',n:''},
+ {c:'dig',r:'無盡懸崖……',i:'崎嶇半島',n:''},
+ {c:'dig',r:'溫暖但危險……',i:'蓊鬱群島',n:''},
+ {c:'dig',r:'荒涼又糟糕……',i:'白化淺灘',n:''},
+ {c:'dig',r:'野性自由遊蕩……',i:'闊牧遼原',n:'有魂靈效果，炸到魂靈可以等一下'},
+ {c:'dig',r:'硫酸！',i:'焦灼孤島',n:''},
+ {c:'dig',r:'有點可疑……',i:'貧瘠環礁',n:'保險箱地圖'},
+ {c:'dig',star:1,r:'殞落群星……',i:'殞空荒原',n:'炸掉 8 個符形（中間最大的遺物不用炸到），保底全紫色八符產物'},
+ // 王戰 4
+ {c:'boss',star:1,r:'墮落的起源（奧爾羅斯）',i:'幽隱島嶼',n:'掉烏特雷 +等級輔助寶石系列、破碎三曲、史瓦林'},
+ {c:'boss',star:1,r:'飲星者（烏特雷）',i:'隱密神廟',n:'魔力符文任務（每隻角色獨立），可拿音叉'},
+ {c:'boss',r:'最後倒下者（沃拉娜）',i:'哀泣崖壁',n:'掉梅德偉的殞落'},
+ {c:'boss',r:'圓環的終點（梅德偉）',i:'蔓延叢林',n:'掉沃拉娜的圍攻'},
+ // 傳奇島 5
+ {c:'legend',star:1,r:'閃光的未必是金……',i:'漂流者之所',n:'金幣島，可在交易頻道賣位置'},
+ {c:'legend',star:1,r:'近乎天堂。',i:'純淨天堂',n:'純淨樂園，圖內 300% 增加經驗，也可賣位置'},
+ {c:'legend',r:'映照水域……',i:'破裂迷湖',n:'特殊底材稀有戒指（不是卡蘭德之觸）'},
+ {c:'legend',r:'好人一個……',i:'禪意時刻',n:'無名先知，拿一件隨機傳奇'},
+ {c:'legend',r:'瘋狂酋長……',i:'翠玉群島',n:'拉奇亞塔之流族裔輔助寶石；1.0 死亡會使地圖失敗'},
+];
+let rcat='all';
+function renderRumours(){
+  const q=$('#rq').value.trim();
+  const rows=RUMOURS.filter(x=>(rcat==='all'||x.c===rcat)&&(!q||x.r.includes(q)||x.i.includes(q)||x.n.includes(q)));
+  $('#rtbody').innerHTML=rows.map(x=>`<tr><td class="star">${x.star?'⭐':''}</td><td>${x.r}</td><td>${x.i}</td><td>${x.n}</td></tr>`).join('')||'<tr><td colspan="4">查無符合的傳言。</td></tr>';
+}
+$('#rq').oninput=renderRumours;
+document.querySelectorAll('#rchips button').forEach(b=>b.onclick=()=>{rcat=b.dataset.c;document.querySelectorAll('#rchips button').forEach(x=>x.classList.toggle('on',x===b));renderRumours();});
+renderRumours();
+document.querySelectorAll('.copy').forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent);b.textContent='已複製';setTimeout(()=>b.textContent='複製',1500);});
+</script>
+</body>
+</html>
