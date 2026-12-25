@@ -177,11 +177,17 @@ td:first-child,th:first-child{width:28px;text-align:center}
 <input id="buildurl" type="url" inputmode="url" placeholder="貼上攻略網址，例：https://mobalytics.gg/poe-2/builds/…" aria-label="攻略網址">
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="copy" id="buildgo" style="font-weight:700">判別裝備</button></div>
 <div class="note" id="buildstatus" style="margin-top:8px"></div>
+<div class="unit" id="buildunit" aria-label="流派判別價格單位">
+<button data-u="D">D 神聖石</button><button data-u="C">C 混沌石</button><button data-u="E">E 崇高石</button>
+</div>
 <div id="buildresults"></div>
 <details id="buildpaste" style="margin-top:10px"><summary style="cursor:pointer;color:var(--accent)">抓不到？改貼攻略文字</summary>
 <textarea id="buildtext" placeholder="把攻略的裝備段落文字貼在這裡，一樣會比對"></textarea>
 <div style="margin-top:8px"><button type="button" class="copy" id="buildtextgo">用文字判別</button></div></details></div>
 <div class="toolbox"><h3>🛒 批量估價購物車</h3>
+<div class="unit" id="cartunit" aria-label="購物車價格單位">
+<button data-u="D">D 神聖石</button><button data-u="C">C 混沌石</button><button data-u="E">E 崇高石</button>
+</div>
 <div id="cartlist"></div><div class="total" id="carttotal"></div>
 <div class="acts" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="copy" id="cartshare">複製清單分享連結</button><button type="button" class="copy" id="cartclear">清空</button></div>
 <p class="note">在價格列表點 🛒 加入；連結開啟後會還原清單。</p></div>
@@ -203,8 +209,8 @@ td:first-child,th:first-child{width:28px;text-align:center}
 const $=s=>document.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 // 更新公告：改版時只改這裡（version 改新值，公告就會再跳出來給所有人看一次）
-const CHANGELOG={version:'2026-12-25f',title:'✨ 12/25 更新（第六彈）',items:[
-  '修復巴哈攻略判別：巴哈網址自動改抓手機版、增加代理備援與文章區塊擷取，並加入台服譯名／俗稱別名對照（實用主義、夜幕頭、包圍頭、五芒星盾等）',
+const CHANGELOG={version:'2026-12-25g',title:'✨ 12/25 更新（第七彈）',items:[
+  '流派判別結果可切換單位：裝備價格、總造價與購物車加總都能切換 D／C／E，並與價格查詢頁同步',
 ]};
 function renderChangelog(){
   const box=$('#changelog');
@@ -239,15 +245,17 @@ function cartUrl(){const c=Object.entries(cart).map(([k,v])=>encodeURIComponent(
 function renderCart(){const box=$('#cartlist');if(!box)return;
   if(!DATA){box.innerHTML='<p class="note">載入中…</p>';return;}
   const rows=Object.entries(cart).map(([k,qty])=>[DATA.items.find(x=>itemKey(x)===k),qty,k]).filter(x=>x[0]);
-  box.innerHTML=rows.length?rows.map(([it,qty,k])=>`<div class="cartrow"><div class="nm">${esc(nameLabel(it))}<br><span class="sub" style="color:var(--muted)">${priceText(it.priceDivine,'D')}／件</span></div>
+  box.innerHTML=rows.length?rows.map(([it,qty,k])=>`<div class="cartrow"><div class="nm">${esc(nameLabel(it))}<br><span class="sub" style="color:var(--muted)">${priceText(it.priceDivine,unit)}／件</span></div>
     <input type="number" min="1" value="${qty}" data-cartqty="${esc(k)}" aria-label="數量">
-    <div>${priceText(it.priceDivine*qty,'D')}</div><button type="button" data-cartdel="${esc(k)}">移除</button></div>`).join('')
+    <div>${priceText(it.priceDivine*qty,unit)}</div><button type="button" data-cartdel="${esc(k)}">移除</button></div>`).join('')
     :'<p class="note">清單是空的，去價格列表點 🛒 加入。</p>';
   const tot=rows.reduce((a,[it,qty])=>a+(it.priceDivine||0)*qty,0);
-  $('#carttotal').textContent=rows.length?`總計 ${priceText(tot,'D')}（約 ${priceText(tot,'C')}／${priceText(tot,'E')}）`:'';
+  $('#carttotal').textContent=rows.length?`總計 ${priceText(tot,unit)}（約 ${['D','C','E'].filter(u=>u!==unit).map(u=>priceText(tot,u)).join('／')}）`:'';
   document.querySelectorAll('[data-cartqty]').forEach(inp=>inp.onchange=()=>{const v=Math.max(1,parseInt(inp.value)||1);cart[inp.dataset.cartqty]=v;saveCart();});
   document.querySelectorAll('[data-cartdel]').forEach(b=>b.onclick=()=>{delete cart[b.dataset.cartdel];saveCart();});
 }
+function syncUnitButtons(){document.querySelectorAll('.unit button').forEach(b=>b.classList.toggle('on',b.dataset.u===unit));}
+function setUnit(u){if(!['D','C','E'].includes(u))return;unit=u;store.set('unit',unit);syncUnitButtons();render();renderBuildResults();renderCart();}
 function renderAlerts(){const box=$('#alertlist');if(!box||!DATA)return;
   const rows=Object.entries(alerts).map(([k,t])=>[DATA.items.find(x=>itemKey(x)===k),t,k]).filter(x=>x[0]);
   box.innerHTML=rows.length?rows.map(([it,t,k])=>`<div class="cartrow"><div class="nm">${esc(nameLabel(it))}<br><span style="color:var(--muted)">現價 ${priceText(it.priceDivine,'D')}／目標 ${fmt(t)} D ${it.priceDivine<=t?'✅ 已達標':''}</span></div>
@@ -377,7 +385,7 @@ function renderMovers(){
 }
 function render(){
   if(!DATA)return;
-  document.querySelectorAll('#unit button').forEach(b=>b.classList.toggle('on',b.dataset.u===unit));
+  syncUnitButtons();
   if(!catsBuilt)buildCats(); // 只建一次，避免重繪時分類橫滑位置跳回開頭
   document.querySelectorAll('#cats button').forEach(b=>b.classList.toggle('on',b.dataset.c===cat));
   $('#sort').value=sort;
@@ -451,7 +459,8 @@ $('#q').addEventListener('keydown',e=>{if(e.key==='Enter')saveRecent($('#q').val
 $('#q').addEventListener('change',()=>saveRecent($('#q').value));
 renderRecent();
 renderChangelog();
-document.querySelectorAll('#unit button').forEach(b=>b.onclick=()=>{unit=b.dataset.u;store.set('unit',unit);render();});
+syncUnitButtons();
+document.querySelectorAll('.unit button').forEach(b=>b.onclick=()=>setUnit(b.dataset.u));
 $('#sort').onchange=e=>{sort=e.target.value;store.set('sort',sort);openKey=null;limit=100;render();};
 fetch('data/prices.json?v='+Math.floor(Date.now()/600000)).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();})
   .then(d=>{DATA=d;liqMax={list:Math.max(1,...d.items.map(i=>i.listingCount||0)),vol:Math.max(1,...d.items.map(i=>i.volumeDivine||0))};labelCounts={};d.items.forEach(it=>{const l=baseLabel(it);labelCounts[l]=(labelCounts[l]||0)+1;});
@@ -626,17 +635,17 @@ function renderBuildResults(){
   const other=alive.filter(h=>!h.items[0].category.startsWith('傳奇'));
   const row=(h,gi)=>{
     const it=h.items[h.sel],liq=liquidity(it);
-    const ver=h.items.length>1?`<select data-buildver="${gi}" aria-label="選擇版本">${h.items.map((v,vi)=>`<option value="${vi}" ${vi===h.sel?'selected':''}>${esc(verLabel(v)||v.baseType||v.variant||'版本'+(vi+1))} ${priceText(v.priceDivine,'D')}</option>`).join('')}</select>`:'';
+    const ver=h.items.length>1?`<select data-buildver="${gi}" aria-label="選擇版本">${h.items.map((v,vi)=>`<option value="${vi}" ${vi===h.sel?'selected':''}>${esc(verLabel(v)||v.baseType||v.variant||'版本'+(vi+1))} ${priceText(v.priceDivine,unit)}</option>`).join('')}</select>`:'';
     return `<div class="buildrow" data-buildrow="${gi}">${it.icon?`<img class="${verLabel(it)?'rf':''}" loading="lazy" src="${it.icon}" alt="" onerror="this.outerHTML='<div class=ph>?</div>'">`:'<div class="ph">?</div>'}
     <div class="nm"><div>${esc(nameLabel(it))} <span class="note">出現 ${h.count} 次</span></div>
     <div class="note">${esc(it.name)} · ${esc(it.category)} · ${liq.t}${liq.warn?' <span class="liqtag">價格僅供參考</span>':''}</div>${ver}</div>
-    <div class="pr"><b style="color:var(--accent)">${priceText(it.priceDivine,'D')}</b><div class="note">${priceText(it.priceDivine,'C')} · ${priceText(it.priceDivine,'E')}</div></div>
+    <div class="pr"><b style="color:var(--accent)">${priceText(it.priceDivine,unit)}</b><div class="note">${['D','C','E'].filter(u=>u!==unit).map(u=>priceText(it.priceDivine,u)).join(' · ')}</div></div>
     <button type="button" class="rm" data-buildrm="${gi}" aria-label="移除誤判">✕</button></div>`;
   };
   const tot=equip.reduce((a,h)=>a+(h.items[h.sel].priceDivine||0),0);
   box.innerHTML=
     (equip.length?`<h4 style="margin:12px 0 4px">裝備 ${equip.length} 件</h4>`+equip.map(h=>row(h,buildHits.indexOf(h))).join('')
-      +`<div class="total">裝備總造價 ${priceText(tot,'D')}（約 ${priceText(tot,'C')}／${priceText(tot,'E')}，每件以 1 件計）</div>
+      +`<div class="total">裝備總造價 ${priceText(tot,unit)}（約 ${['D','C','E'].filter(u=>u!==unit).map(u=>priceText(tot,u)).join('／')}，每件以 1 件計）</div>
         <button type="button" class="copy" id="buildaddall" style="font-weight:700">全部裝備加入購物車</button>`:'')
     +(other.length?`<h4 style="margin:14px 0 4px">其他提及（通貨／材料等）${other.length} 件</h4>`+other.map(h=>row(h,buildHits.indexOf(h))).join(''):'')
     +'<p class="note">點任一列看詳情；判錯的按 ✕ 移除；雙持等需要 2 件的請到購物車改數量。</p>';
@@ -705,7 +714,7 @@ function applyPending(){
     DATA=pendingData;pendingData=null;
     liqMax={list:Math.max(1,...DATA.items.map(i=>i.listingCount||0)),vol:Math.max(1,...DATA.items.map(i=>i.volumeDivine||0))};
     labelCounts={};DATA.items.forEach(it=>{const l=baseLabel(it);labelCounts[l]=(labelCounts[l]||0)+1;});
-    renderMovers();render();renderCart();renderAlerts();checkAlerts();
+    renderMovers();render();renderBuildResults();renderCart();renderAlerts();checkAlerts();
   }
   if(pendingReload&&!userBusy()){
     try{sessionStorage.setItem('restoreState',JSON.stringify({q:$('#q').value,cat,sort,unit,tab:currentTab,scrollY:window.scrollY}));}catch{}
